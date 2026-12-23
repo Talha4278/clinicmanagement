@@ -4,12 +4,16 @@
 // Deploy command:
 // supabase functions deploy payment-webhook --no-verify-jwt
 //
+// Required secret (the signing secret set on the webhook in Lemon Squeezy):
+// supabase secrets set LEMON_SQUEEZY_WEBHOOK_SECRET=...
+//
 // Endpoint URL:
 // Lemon Squeezy: https://<project-ref>.supabase.co/functions/v1/payment-webhook?provider=lemon_squeezy
 // ==============================================================================
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0';
+import { verifySignature } from './signature.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -32,10 +36,31 @@ serve(async (req: Request) => {
 
     const rawBody = await req.text();
 
+    // Throwing returns a 500, so Lemon Squeezy retries the event
+    const updateClinic = async (values: Record<string, unknown>, column: string, value: string) => {
+      const { error } = await supabase.from('clinics').update(values).eq(column, value);
+      if (error) throw new Error(error.message);
+    };
+
     // --------------------------------------------------------------------------
     // LEMON SQUEEZY WEBHOOK HANDLER (MERCHANT OF RECORD - NO COMPANY REQUIRED)
     // --------------------------------------------------------------------------
     if (provider === 'lemon_squeezy') {
+      const secret = Deno.env.get('LEMON_SQUEEZY_WEBHOOK_SECRET');
+      if (!secret) {
+        console.error('[Lemon Squeezy] LEMON_SQUEEZY_WEBHOOK_SECRET is not set');
+        return new Response(JSON.stringify({ error: 'Webhook is not configured' }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!(await verifySignature(rawBody, req.headers.get('x-signature'), secret))) {
+        return new Response(JSON.stringify({ error: 'Invalid signature' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       const event = JSON.parse(rawBody);
       const eventName = event.meta?.event_name;
       console.log(`[Lemon Squeezy] Event Received: ${eventName}`);
@@ -65,18 +90,18 @@ serve(async (req: Request) => {
 
         if (clinicId) {
           console.log(`[Lemon Squeezy] Activating clinic by ID: ${clinicId} (Plan: ${resolved.canonicalPlan})`);
-          await supabase.from('clinics').update(updatePayload).eq('id', clinicId);
+          await updateClinic(updatePayload, 'id', clinicId);
         } else if (userEmail) {
           console.log(`[Lemon Squeezy] Activating clinic by email: ${userEmail} (Plan: ${resolved.canonicalPlan})`);
-          await supabase.from('clinics').update(updatePayload).eq('owner_email', userEmail);
+          await updateClinic(updatePayload, 'owner_email', userEmail);
         }
       } else if (eventName === 'subscription_cancelled' || eventName === 'subscription_expired') {
         if (clinicId) {
           console.log(`[Lemon Squeezy] Suspending clinic subscription for ${clinicId}`);
-          await supabase.from('clinics').update({ status: 'suspended' }).eq('id', clinicId);
+          await updateClinic({ status: 'suspended' }, 'id', clinicId);
         } else if (userEmail) {
           console.log(`[Lemon Squeezy] Suspending clinic subscription for ${userEmail}`);
-          await supabase.from('clinics').update({ status: 'suspended' }).eq('owner_email', userEmail);
+          await updateClinic({ status: 'suspended' }, 'owner_email', userEmail);
         }
       }
 

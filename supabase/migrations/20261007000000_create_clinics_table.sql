@@ -16,7 +16,7 @@
    - `prescription_items` (Medication dosages, frequency & instructions)
 3. Enforces `clinic_id text REFERENCES clinics(id) ON DELETE CASCADE` across all tables.
 4. Backfills all legacy unassigned rows to the default clinic: 'clinic-dentivista-01'.
-5. Configures Row-Level Security (RLS) policies and performance indexes.
+5. Enables Row-Level Security (RLS) and adds performance indexes.
 */
 
 -- ─── 0. EXTENSIONS & COMMON ENUMS ─────────────────────────────────────────────
@@ -77,8 +77,6 @@ CREATE INDEX IF NOT EXISTS idx_clinics_slug ON public.clinics (slug);
 CREATE INDEX IF NOT EXISTS idx_clinics_status ON public.clinics (status);
 
 ALTER TABLE public.clinics ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "clinics_allow_all" ON public.clinics;
-CREATE POLICY "clinics_allow_all" ON public.clinics FOR ALL TO authenticated, anon USING (true) WITH CHECK (true);
 
 -- Seed default clinic
 INSERT INTO public.clinics (id, name, slug, plan, max_seats, max_concurrent_sessions, owner_name, owner_email, phone, address, tagline, status, trial_ends_at)
@@ -326,7 +324,8 @@ CREATE TABLE IF NOT EXISTS public.prescription_items (
 
 CREATE INDEX IF NOT EXISTS idx_prescription_items_prescription_id ON public.prescription_items (prescription_id);
 
--- ─── 11. ROW LEVEL SECURITY (RLS) POLICIES FOR ALL TABLES ─────────────────────
+-- ─── 11. ENABLE ROW LEVEL SECURITY ON ALL TABLES ─────────────────────────────
+-- Policies are defined in 20261223000000_scope_access_to_clinic_staff.sql
 DO $$ 
 DECLARE
   tbl text;
@@ -346,8 +345,6 @@ BEGIN
   ]) LOOP
     IF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = tbl) THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
-      EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I;', tbl || '_policy_all', tbl);
-      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO authenticated, anon USING (true) WITH CHECK (true);', tbl || '_policy_all', tbl);
     END IF;
   END LOOP;
 END $$;

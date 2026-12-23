@@ -14,3 +14,17 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     },
   },
 });
+
+/**
+ * Creates a login for someone else without replacing the current user's session.
+ */
+export function createDetachedAuthClient() {
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'clinsyst-detached-auth',
+    },
+  });
+}

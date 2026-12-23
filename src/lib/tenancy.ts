@@ -1,3 +1,4 @@
+import { User } from '@supabase/supabase-js';
 import { ClinicTenant, ClinicSignUpData, SubscriptionPlan, Staff, ClinicSettings } from './types';
 import { saveClinicSettings, getClinicSettings } from './clinicSettings';
 import { supabase } from './supabase';
@@ -5,7 +6,7 @@ import { parseClinicBranding } from '../components/ClinicBadgeIcon';
 
 const TENANTS_STORAGE_KEY = 'clinsyst_tenants';
 const ACTIVE_CLINIC_STORAGE_KEY = 'clinsyst_active_clinic_id';
-const TENANT_USERS_STORAGE_KEY = 'clinsyst_tenant_credentials';
+const LEGACY_CREDENTIALS_STORAGE_KEY = 'clinsyst_tenant_credentials';
 export const CLINIC_TENANT_EVENT = 'clinsyst-tenant-changed';
 
 export interface PlanSpec {
@@ -279,32 +280,16 @@ export function setActiveClinic(clinicId: string): ClinicTenant {
 }
 
 
-export interface TenantUserCredential {
-  email: string;
-  passwordHash: string; // Plain/masked representation in demo mode
-  staffId: string;
-  clinicId: string;
-  name: string;
-  role: 'admin' | 'doctor' | 'receptionist';
-}
-
 const TENANT_STAFF_STORAGE_KEY = 'clinsyst_tenant_staff';
 
-function getStoredTenantUsers(): TenantUserCredential[] {
+/**
+ * Earlier versions kept login details in the browser. Supabase Auth is the only sign-in path now.
+ */
+export function removeLegacyStoredCredentials(): void {
   try {
-    const raw = localStorage.getItem(TENANT_USERS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveStoredTenantUsers(users: TenantUserCredential[]): void {
-  try {
-    localStorage.setItem(TENANT_USERS_STORAGE_KEY, JSON.stringify(users));
-  } catch (e) {
-    console.error('Failed to save tenant users:', e);
-  }
+    localStorage.removeItem(LEGACY_CREDENTIALS_STORAGE_KEY);
+    localStorage.removeItem('clinsyst_active_staff_session');
+  } catch {}
 }
 
 /**
@@ -356,229 +341,71 @@ export function saveTenantStaff(staff: Staff): void {
 }
 
 /**
- * Register a staff member along with their login credentials
+ * Load the signed-in user's staff record.
+ * For an owner's first sign-in, this also creates the clinic from their sign-up details.
+ * Returns null when the account isn't linked to a clinic.
  */
-export function saveTenantStaffMember(staff: Staff, password?: string): void {
-  saveTenantStaff(staff);
-  if (password) {
-    const users = getStoredTenantUsers();
-    const existingIdx = users.findIndex(u => u.email.toLowerCase() === staff.email.toLowerCase());
-    const userEntry: TenantUserCredential = {
-      email: staff.email.toLowerCase(),
-      passwordHash: password,
-      staffId: staff.id,
-      clinicId: staff.clinic_id || 'clinic-dentivista-01',
-      name: staff.name,
-      role: staff.role,
-    };
-    if (existingIdx !== -1) {
-      users[existingIdx] = userEntry;
-    } else {
-      users.push(userEntry);
-    }
-    saveStoredTenantUsers(users);
+export async function loadStaffForUser(user: User): Promise<Staff | null> {
+  const findStaff = async (): Promise<Staff | null> => {
+    const { data, error } = await supabase.from('staff').select('*').eq('user_id', user.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as Staff | null;
+  };
+
+  const existing = await findStaff();
+  if (existing) return existing;
+
+  if (!user.user_metadata?.clinic_name || !user.user_metadata?.owner_name) return null;
+
+  const { error } = await supabase.rpc('register_my_clinic');
+  if (error) {
+    if (error.code === 'P0002') return null;
+    throw new Error(error.message);
   }
+  return findStaff();
 }
 
 /**
- * Find tenant user credentials by email
- */
-export function findTenantUser(email: string): TenantUserCredential | null {
-  const users = getStoredTenantUsers();
-  return users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
-}
-
-/**
- * Register a brand-new multi-tenant clinic.
- * Automatically inserts a row into the clinics table with actual clinic data,
- * and creates an admin entry in the staff table for the signup email.
+ * Sign up a clinic owner and create their clinic.
+ * When email confirmation is on, the clinic is created at their first sign-in instead.
  */
 export async function registerNewClinic(data: ClinicSignUpData): Promise<{
-  clinic: ClinicTenant;
-  staff: Staff;
+  user: User | null;
+  staff: Staff | null;
+  needsEmailConfirmation: boolean;
   error: string | null;
 }> {
+  const failure = (error: string) => ({ user: null, staff: null, needsEmailConfirmation: false, error });
   try {
-    const all = getAllClinics();
-
-    // Check if email already registered in existing clinics
-    const existing = all.find(c => c.owner_email.toLowerCase() === data.email.toLowerCase());
-    if (existing) {
-      return {
-        clinic: existing,
-        staff: {} as Staff,
-        error: `A clinic account with email ${data.email} already exists. Please sign in or use another email.`,
-      };
-    }
-
-    const planSpec = PLAN_SPECS[data.plan] || PLAN_SPECS.starter;
-    const clinicId = `clinic-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const slug = data.clinic_name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
-    const trialDays = 14;
-    const trialEnds = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
-
-    const newClinic: ClinicTenant = {
-      id: clinicId,
-      name: data.clinic_name.trim(),
-      slug: slug || 'my-clinic',
-      plan: data.plan,
-      max_seats: planSpec.max_seats,
-      max_concurrent_sessions: planSpec.max_sessions,
-      owner_name: data.owner_name.trim(),
-      owner_email: data.email.trim().toLowerCase(),
-      phone: data.phone.trim(),
-      address: data.address.trim(),
-      tagline: data.tagline?.trim() || '',
-      logo_url: '',
-      tax_number: '',
-      tooth_notation: 'fdi',
-      timezone: 'Asia/Dubai',
-      tax_rate: 5,
-      tax_label: 'VAT (5%)',
-      currency_symbol: 'AED ',
-      status: 'trial',
-      trial_ends_at: trialEnds,
-      created_at: new Date().toISOString(),
-    };
-
-    // 1. Save clinic to multi-tenant store
-    all.push(newClinic);
-    saveAllClinics(all);
-
-    // 2. Create the first Administrator staff member (Clinic Owner / Signup Admin)
-    const staffId = `staff-${clinicId}-admin`;
-    const newStaff: Staff = {
-      id: staffId,
-      user_id: `user-${clinicId}-admin`,
-      clinic_id: clinicId,
-      name: data.owner_name.trim(),
-      role: 'admin',
+    const { data: authData, error } = await supabase.auth.signUp({
       email: data.email.trim().toLowerCase(),
-      phone: data.phone.trim() || null,
-      specialization: data.tagline || 'Clinic Lead / Administrator',
-      active: true,
-      created_at: new Date().toISOString(),
-    };
-
-    // 3. Register user credentials and tenant staff member locally
-    saveTenantStaffMember(newStaff, data.password);
-
-    // 4. Supabase Remote Auth: sign up user with comprehensive clinic metadata
-    let authUserId: string | null = null;
-    try {
-      const { data: authData } = await supabase.auth.signUp({
-        email: data.email.trim().toLowerCase(),
-        password: data.password,
-        options: {
-          data: {
-            name: data.owner_name.trim(),
-            owner_name: data.owner_name.trim(),
-            clinic_id: clinicId,
-            clinic_name: newClinic.name,
-            role: 'admin',
-            phone: data.phone.trim(),
-            address: data.address.trim(),
-            tagline: data.tagline?.trim() || '',
-            plan: data.plan,
-            billing_cycle: data.billing_cycle || 'annual',
-          },
+      password: data.password,
+      options: {
+        data: {
+          name: data.owner_name.trim(),
+          owner_name: data.owner_name.trim(),
+          clinic_name: data.clinic_name.trim(),
+          phone: data.phone.trim(),
+          address: data.address.trim(),
+          tagline: data.tagline?.trim() || '',
+          plan: data.plan,
+          billing_cycle: data.billing_cycle || 'annual',
         },
-      });
-
-      if (authData?.user) {
-        authUserId = authData.user.id;
-        newStaff.user_id = authData.user.id;
-        saveTenantStaffMember(newStaff, data.password);
-      }
-    } catch (e) {
-      console.warn('Supabase remote auth signup notice (proceeding locally):', e);
+      },
+    });
+    if (error) return failure(error.message);
+    if (!authData.session || !authData.user) {
+      return { user: null, staff: null, needsEmailConfirmation: true, error: null };
     }
 
-    // 5. Automatically insert actual clinic data row into Supabase clinics table
-    try {
-      const clinicRow = {
-        id: clinicId,
-        name: newClinic.name,
-        slug: newClinic.slug,
-        plan: newClinic.plan,
-        max_seats: newClinic.max_seats,
-        max_concurrent_sessions: newClinic.max_concurrent_sessions,
-        owner_name: newClinic.owner_name,
-        owner_email: newClinic.owner_email,
-        phone: newClinic.phone || null,
-        address: newClinic.address || null,
-        tagline: newClinic.tagline || null,
-        logo_url: null,
-        tax_number: null,
-        tooth_notation: 'fdi',
-        timezone: 'Asia/Dubai',
-        tax_rate: 5,
-        tax_label: 'VAT (5%)',
-        currency_symbol: 'AED ',
-        status: 'trial',
-        trial_ends_at: newClinic.trial_ends_at,
-        created_at: newClinic.created_at,
-      };
-
-      const { error: clinicDbError } = await supabase
-        .from('clinics')
-        .upsert(clinicRow, { onConflict: 'id' });
-
-      if (clinicDbError) {
-        console.warn('Supabase clinics table insert notice:', clinicDbError.message);
-      }
-    } catch (e) {
-      console.warn('Supabase clinics table notice:', e);
+    const staff = await loadStaffForUser(authData.user);
+    if (!staff) {
+      return failure('Your login was created, but it could not be linked to a clinic. Please contact support.');
     }
-
-    // 6. Automatically insert staff row for admin role (for signup email) into Supabase staff table
-    try {
-      const staffRow: any = {
-        clinic_id: clinicId,
-        name: newStaff.name,
-        role: 'admin',
-        email: newStaff.email,
-        phone: newStaff.phone || null,
-        specialization: newStaff.specialization || 'Clinic Lead / Administrator',
-        active: true,
-      };
-
-      if (authUserId) {
-        staffRow.user_id = authUserId;
-      }
-
-      const { data: dbStaff, error: staffDbError } = await supabase
-        .from('staff')
-        .insert(staffRow)
-        .select()
-        .maybeSingle();
-
-      if (staffDbError) {
-        console.warn('Supabase staff table insert notice:', staffDbError.message);
-      } else if (dbStaff) {
-        newStaff.id = dbStaff.id;
-        if (dbStaff.user_id) newStaff.user_id = dbStaff.user_id;
-        saveTenantStaffMember(newStaff, data.password);
-      }
-    } catch (e) {
-      console.warn('Supabase staff table notice:', e);
-    }
-
-    // 7. Activate this new clinic tenant immediately
-    setActiveClinic(newClinic.id);
-
-    return {
-      clinic: newClinic,
-      staff: newStaff,
-      error: null,
-    };
+    return { user: authData.user, staff, needsEmailConfirmation: false, error: null };
   } catch (err: any) {
     console.error('Registration failed:', err);
-    return {
-      clinic: {} as ClinicTenant,
-      staff: {} as Staff,
-      error: err?.message || 'Failed to complete clinic registration. Please try again.',
-    };
+    return failure(err?.message || 'Failed to complete clinic registration. Please try again.');
   }
 }
 
@@ -609,99 +436,6 @@ export function checkSeatLimit(currentStaffCount: number, clinicId?: string): {
     plan: clinic.plan,
     clinicName: clinic.name,
   };
-}
-
-/**
- * Update a clinic's subscription plan tier and adjust seat & session quotas
- */
-export function updateClinicPlan(clinicId: string, newPlan: SubscriptionPlan): boolean {
-  try {
-    const all = getAllClinics();
-    const idx = all.findIndex(c => c.id === clinicId);
-    if (idx === -1) return false;
-    const spec = PLAN_SPECS[newPlan];
-    all[idx] = {
-      ...all[idx],
-      plan: newPlan,
-      max_seats: spec.max_seats,
-      max_concurrent_sessions: spec.max_sessions,
-      status: 'active', // Auto-activate membership on plan update
-    };
-    saveAllClinics(all);
-    window.dispatchEvent(new CustomEvent(CLINIC_TENANT_EVENT, { detail: all[idx] }));
-
-    // Async sync with Supabase clinics table
-    Promise.resolve(
-      supabase
-        .from('clinics')
-        .update({
-          plan: newPlan,
-          max_seats: spec.max_seats,
-          max_concurrent_sessions: spec.max_sessions,
-          status: 'active',
-        })
-        .eq('id', clinicId)
-    ).catch(err => console.warn('Supabase update clinic plan sync notice:', err));
-
-    return true;
-  } catch (e) {
-    console.error('Failed to update clinic plan:', e);
-    return false;
-  }
-}
-
-/**
- * Activate or deactivate membership access status for a clinic by clinicId
- * Updates local storage immediately and syncs with Supabase clinics table.
- */
-export function updateClinicStatus(
-  clinicId: string,
-  status: 'active' | 'suspended' | 'trial'
-): boolean {
-  try {
-    const all = getAllClinics();
-    const idx = all.findIndex(c => c.id === clinicId);
-    if (idx === -1) return false;
-    all[idx] = {
-      ...all[idx],
-      status,
-    };
-    saveAllClinics(all);
-    window.dispatchEvent(new CustomEvent(CLINIC_TENANT_EVENT, { detail: all[idx] }));
-
-    // Async sync with Supabase clinics table
-    Promise.resolve(
-      supabase
-        .from('clinics')
-        .update({ status })
-        .eq('id', clinicId)
-    )
-      .then(({ error }) => {
-        if (error) {
-          console.warn('Could not sync clinic status to Supabase:', error.message);
-        }
-      })
-      .catch(() => {});
-
-    return true;
-  } catch (e) {
-    console.error('Failed to update clinic status:', e);
-    return false;
-  }
-}
-
-/**
- * Convenience method to activate membership access for a clinic ID
- */
-export function activateClinicMembership(clinicId: string): boolean {
-  return updateClinicStatus(clinicId, 'active');
-}
-
-/**
- * Convenience method to deactivate/suspend membership access for a clinic ID
- */
-export function deactivateClinicMembership(clinicId: string): boolean {
-  return updateClinicStatus(clinicId, 'suspended');
 }
 
 /**

@@ -236,6 +236,8 @@ export default function LandingPage() {
     const res = await registerClinic(signupForm);
     if (res.error) {
       setAuthError(res.error);
+    } else if (res.needsEmailConfirmation) {
+      setAuthError(`Please open the confirmation link we sent to ${signupForm.email.trim()}, then sign in.`);
     } else {
       setShowAuthModal(false);
     }

@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
 
     const { data: staff, error: staffError } = await caller
       .from("staff")
-      .select("role")
+      .select("role, clinic_id")
       .eq("user_id", user.id)
       .eq("active", true)
       .maybeSingle();
@@ -54,6 +54,20 @@ Deno.serve(async (req) => {
     if (!user_id) {
       return new Response(JSON.stringify({ error: "user_id is required" }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: target, error: targetError } = await caller
+      .from("staff")
+      .select("id")
+      .eq("user_id", user_id)
+      .eq("clinic_id", staff.clinic_id)
+      .maybeSingle();
+
+    if (targetError || !target) {
+      return new Response(JSON.stringify({ error: "Staff member not found in your clinic" }), {
+        status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
