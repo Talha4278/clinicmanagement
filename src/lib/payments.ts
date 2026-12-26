@@ -1,6 +1,12 @@
 import { PaymentGatewayConfig, PaymentGatewayProvider } from './types';
 import { getClinicSettings } from './clinicSettings';
 
+/**
+ * Card checkout through Lemon Squeezy is paused. Set to true to bring it back,
+ * and deploy the payment-webhook function with its signing secret first.
+ */
+export const CARD_PAYMENTS_ENABLED: boolean = false;
+
 export interface CheckoutOptions {
   planId: 'starter' | 'pro' | 'enterprise' | 'network' | string;
   planName: string;
@@ -172,6 +178,10 @@ export async function launchGlobalCheckout(options: CheckoutOptions): Promise<{
   message: string;
   redirected?: boolean;
 }> {
+  if (!CARD_PAYMENTS_ENABLED) {
+    return { success: false, message: 'Card payments are not available at the moment.' };
+  }
+
   const settings = getClinicSettings();
   const config = settings.payment_gateway_config || {
     enabled: true,

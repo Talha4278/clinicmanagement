@@ -20,7 +20,8 @@ import { SubscriptionPlan } from '../lib/types';
 import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
 import { PLAN_SPECS } from '../lib/tenancy';
 import { useClinicSettings } from '../lib/clinicSettings';
-import { launchGlobalCheckout } from '../lib/payments';
+import { CARD_PAYMENTS_ENABLED, launchGlobalCheckout } from '../lib/payments';
+import ManualPaymentContact from './ManualPaymentContact';
 
 export interface CreditCardCheckoutModalProps {
   isOpen: boolean;
@@ -32,6 +33,13 @@ export interface CreditCardCheckoutModalProps {
   clinicName?: string;
   customerEmail?: string;
   onSuccess?: (details: { transactionId: string; planId: SubscriptionPlan }) => void;
+}
+
+type PaymentMethod = 'card' | 'bank' | 'contact';
+
+function defaultPaymentMethod(currency: 'USD' | 'PKR'): PaymentMethod {
+  if (currency === 'PKR') return 'bank';
+  return CARD_PAYMENTS_ENABLED ? 'card' : 'contact';
 }
 
 export default function CreditCardCheckoutModal({
@@ -55,10 +63,8 @@ export default function CreditCardCheckoutModal({
   const isTestMode = gatewayConfig.test_mode === true;
   const storeId = gatewayConfig.lemon_squeezy_store_id || (import.meta as any).env?.VITE_LEMON_SQUEEZY_STORE_ID || '490757';
 
-  // Modal payment method: defaults to 'bank' for PKR (Pakistan), 'card' for international USD
-  const [modalPaymentMethod, setModalPaymentMethod] = useState<'card' | 'bank'>(
-    currency === 'PKR' ? 'bank' : 'card'
-  );
+  // Bank transfer for PKR (Pakistan). Other currencies pay by card, or contact us while cards are off.
+  const [modalPaymentMethod, setModalPaymentMethod] = useState<PaymentMethod>(defaultPaymentMethod(currency));
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Form State
@@ -93,7 +99,7 @@ export default function CreditCardCheckoutModal({
     if (clinicName && (!cardholderName || cardholderName === 'Clinic Administrator')) {
       setCardholderName(clinicName);
     }
-    setModalPaymentMethod(currency === 'PKR' ? 'bank' : 'card');
+    setModalPaymentMethod(defaultPaymentMethod(currency));
   }, [planId, initialBillingCycle, customerEmail, clinicName, currency]);
 
   if (!isOpen) return null;
@@ -315,24 +321,28 @@ export default function CreditCardCheckoutModal({
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-gray-900 via-sky-950 to-gray-900 text-white rounded-t-3xl">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
-              {modalPaymentMethod === 'bank' ? <Landmark size={22} /> : <CreditCard size={22} />}
+              {modalPaymentMethod === 'card' ? <CreditCard size={22} /> : <Landmark size={22} />}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-base text-white">
                   {modalPaymentMethod === 'bank'
                     ? 'Pakistan Local Clinics Payment'
-                    : 'Credit & Debit Card Checkout'}
+                    : modalPaymentMethod === 'card'
+                    ? 'Credit & Debit Card Checkout'
+                    : 'Subscription Payment'}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/30 text-sky-200 border border-sky-400/30 flex items-center gap-1">
                   <ShieldCheck size={11} />
-                  {modalPaymentMethod === 'bank' ? 'Zero Fee Transfer' : 'Lemon Squeezy MoR'}
+                  {modalPaymentMethod === 'bank' ? 'Zero Fee Transfer' : modalPaymentMethod === 'card' ? 'Lemon Squeezy MoR' : 'Manual Payment'}
                 </span>
               </div>
               <p className="text-xs text-sky-200/80">
                 {modalPaymentMethod === 'bank'
                   ? 'UBL Bank • NayaPay • Raast Instant ID 0334 4634278 • WhatsApp Verification'
-                  : 'Global VAT & Sales Tax Handled Automatically • 256-Bit SSL Encrypted'}
+                  : modalPaymentMethod === 'card'
+                  ? 'Global VAT & Sales Tax Handled Automatically • 256-Bit SSL Encrypted'
+                  : 'Choose your plan, then message us to pay'}
               </p>
             </div>
           </div>
@@ -429,8 +439,8 @@ export default function CreditCardCheckoutModal({
             </div>
           ) : (
             <>
-              {/* Regional Method Switcher (Available when currency is PKR) */}
-              {currency === 'PKR' && (
+              {/* Regional Method Switcher (Available when currency is PKR and cards are on) */}
+              {CARD_PAYMENTS_ENABLED && currency === 'PKR' && (
                 <div className="grid grid-cols-2 p-1 bg-gray-100 rounded-2xl text-xs font-bold">
                   <button
                     type="button"
@@ -542,7 +552,9 @@ export default function CreditCardCheckoutModal({
                     <ShieldCheck size={14} className="text-emerald-600" />
                     {modalPaymentMethod === 'bank'
                       ? 'Pakistan Direct Bank Transfer (0% Transaction Fees)'
-                      : 'International VAT & Invoicing by Lemon Squeezy MoR'}
+                      : modalPaymentMethod === 'card'
+                      ? 'International VAT & Invoicing by Lemon Squeezy MoR'
+                      : 'Activated by our team once payment is received'}
                   </span>
                   <span className="font-extrabold text-sm text-gray-900">
                     Total: {formattedPrice}
@@ -680,6 +692,15 @@ export default function CreditCardCheckoutModal({
                     </button>
                   </div>
                 </div>
+              )}
+
+              {/* Contact us to pay (international clinics while cards are off) */}
+              {modalPaymentMethod === 'contact' && (
+                <ManualPaymentContact
+                  clinicName={clinicName}
+                  planName={currentPlanMeta.name}
+                  price={formattedPrice}
+                />
               )}
 
               {/* VIEW 2: CREDIT / DEBIT CARD CHECKOUT (LEMON SQUEEZY) */}
