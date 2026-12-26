@@ -9,6 +9,7 @@ import { applyClinicFilter, isMissingClinicIdColumnError } from '../lib/tenancyQ
 import { detectVisitorCurrency } from '../lib/geoPricing';
 import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
 import CreditCardCheckoutModal from '../components/CreditCardCheckoutModal';
+import { CARD_PAYMENTS_ENABLED } from '../lib/payments';
 
 const roleColors: Record<StaffRole, string> = {
   admin: 'bg-red-50 text-red-700',
@@ -854,7 +855,7 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
                   style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
                 >
                   <CreditCard size={14} />
-                  <span>{planCurrency === 'PKR' ? 'Proceed to Checkout & Transfer' : 'Pay with Card (Lemon Squeezy)'}</span>
+                  <span>{planCurrency === 'PKR' ? 'Proceed to Checkout & Transfer' : CARD_PAYMENTS_ENABLED ? 'Pay with Card (Lemon Squeezy)' : 'Continue to Payment'}</span>
                 </button>
               </div>
             </div>

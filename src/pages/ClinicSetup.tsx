@@ -31,6 +31,8 @@ import {
   parseClinicBranding,
 } from '../components/ClinicBadgeIcon';
 import CreditCardCheckoutModal from '../components/CreditCardCheckoutModal';
+import ManualPaymentContact from '../components/ManualPaymentContact';
+import { CARD_PAYMENTS_ENABLED } from '../lib/payments';
 
 const TIMEZONE_OPTIONS = [
   { value: 'Asia/Dubai', label: 'Asia/Dubai (GST, GMT+4) — UAE, Oman', flag: '🇦🇪', region: 'UAE / GCC' },
@@ -151,8 +153,12 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
 
   // Real-time regional evaluation: either detected as PK or manually selected PKR
   const isPakistan = pricingCurrency === 'PKR' || (effectiveCountryCode === 'PK' && pricingCurrency !== 'USD');
-  const showCardCheckout = isDevMode && devGeoSimulation === 'auto' ? true : !isPakistan;
+  const showInternationalPayment = isDevMode && devGeoSimulation === 'auto' ? true : !isPakistan;
+  const showCardCheckout = CARD_PAYMENTS_ENABLED && showInternationalPayment;
   const showPakistanLocalPayment = isDevMode && devGeoSimulation === 'auto' ? true : isPakistan;
+
+  const selectedPlanMeta =
+    INTERNATIONAL_PLANS.find((p) => p.id === selectedPlanTier) || INTERNATIONAL_PLANS[1];
 
   function handlePlanSelectionFlow(planId: SubscriptionPlan) {
     setSelectedPlanTier(planId);
@@ -2179,7 +2185,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                             }}
                             className="w-full text-center text-[10px] text-sky-700 font-semibold hover:underline"
                           >
-                            {showCardCheckout ? 'Renew or Pay via Card ➔' : 'Renew / Transfer via Bank or Raast ➔'}
+                            {showCardCheckout ? 'Renew or Pay via Card ➔' : showPakistanLocalPayment ? 'Renew / Transfer via Bank or Raast ➔' : 'Renew ➔'}
                           </button>
                         </div>
                       ) : (
@@ -2273,7 +2279,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
 
               <div
                 className={`grid ${
-                  showCardCheckout && showPakistanLocalPayment
+                  showInternationalPayment && showPakistanLocalPayment
                     ? 'grid-cols-1 lg:grid-cols-2'
                     : 'grid-cols-1 max-w-2xl mx-auto'
                 } gap-5`}
@@ -2337,6 +2343,18 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                       </button>
                     </div>
                   </div>
+                )}
+
+                {!CARD_PAYMENTS_ENABLED && showInternationalPayment && (
+                  <ManualPaymentContact
+                    clinicName={activeClinic?.name || form.clinic_name || ''}
+                    planName={selectedPlanMeta.name}
+                    price={
+                      pricingBillingCycle === 'annual'
+                        ? `$${selectedPlanMeta.pricing.USD.annualTotal.toLocaleString()}/year`
+                        : `$${selectedPlanMeta.pricing.USD.monthly}/month`
+                    }
+                  />
                 )}
 
                 {/* Option 2: Direct Bank Transfer (Shown only inside Pakistan or in Dev Mode) */}
