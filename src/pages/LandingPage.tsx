@@ -1926,7 +1926,7 @@ export default function LandingPage() {
                 <div>
                   <strong className="block text-emerald-950 font-bold">Practicing in Pakistan?</strong>
                   <span className="text-emerald-800">
-                    Switch to PKR (from Rs. 1,499/mo) with localized support for Pakistani Bank Transfer, UBL, Raast & NayaPay.
+                    Switch to PKR (from Rs. 1,439/mo) with localized support for Pakistani Bank Transfer, UBL, Raast & NayaPay.
                   </span>
                 </div>
               </div>
