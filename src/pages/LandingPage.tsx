@@ -299,8 +299,8 @@ export default function LandingPage() {
       a: 'Absolutely. Clinsyst is built specifically for concurrent multi-chair workflows. While receptionists check in patients and collect split payments at the front desk, doctors and associates simultaneously chart odontograms and generate electronic prescriptions in operatories with role-based security permissions.',
     },
     {
-      q: 'What happens during and after the 14-day free trial?',
-      a: 'You receive full, unrestricted access to all features—including adult and pediatric odontograms, WhatsApp automation, inventory expiry alerts, and invoicing. No credit card is required to sign up. At the end of 14 days, you can choose Starter, Pro, or Network billing. All your registered patients, clinical notes, and custom templates remain completely intact.',
+      q: 'What happens during and after the 30-day free trial?',
+      a: 'You receive full, unrestricted access to all features—including adult and pediatric odontograms, WhatsApp automation, inventory expiry alerts, and invoicing. No credit card is required to sign up. At the end of 30 days, you can choose Starter, Pro, or Network billing. All your registered patients, clinical notes, and custom templates remain completely intact.',
     },
   ];
 
@@ -454,7 +454,7 @@ export default function LandingPage() {
               onClick={() => handleOpenSignup('pro')}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-bold text-white bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 rounded-xl shadow-lg shadow-sky-600/30 hover:shadow-xl hover:shadow-sky-600/40 transition-all transform hover:-translate-y-0.5"
             >
-              <span>Start 14-Day Free Trial</span>
+              <span>Start 30-Day Free Trial</span>
               <ArrowRight size={16} />
             </button>
 
@@ -470,7 +470,7 @@ export default function LandingPage() {
           {/* Micro Trust Seals */}
           <div className="flex flex-wrap items-center justify-center gap-y-3 gap-x-8 text-xs text-slate-500 font-medium pb-8 border-b border-slate-200/70 max-w-3xl mx-auto">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 size={14} className="text-sky-600" /> 14-Day Free Trial
+              <CheckCircle2 size={14} className="text-sky-600" /> 30-Day Free Trial
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 size={14} className="text-sky-600" /> No Credit Card Required
@@ -1048,7 +1048,7 @@ export default function LandingPage() {
                   onClick={() => handleOpenSignup('pro')}
                   className="px-4 py-2 bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5"
                 >
-                  <span>Launch Live Charting in 14-Day Free Trial</span>
+                  <span>Launch Live Charting in 30-Day Free Trial</span>
                   <ArrowRight size={13} />
                 </button>
               </div>
@@ -1894,7 +1894,7 @@ export default function LandingPage() {
                       <ArrowRight size={14} />
                     </button>
                     <p className="text-[10px] text-center text-slate-400 mt-2">
-                      14-day free trial • No credit card required
+                      30-day free trial • No credit card required
                     </p>
                   </div>
                 </div>
@@ -1905,7 +1905,7 @@ export default function LandingPage() {
           {/* Zero-Friction Trust Badges Strip */}
           <div className="max-w-4xl mx-auto p-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-around gap-4 text-xs font-semibold text-slate-700 mb-8">
             <span className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-sky-600" /> 14-Day Free Full Access
+              <ShieldCheck size={16} className="text-sky-600" /> 30-Day Free Full Access
             </span>
             <span className="flex items-center gap-2">
               <Lock size={16} className="text-sky-600" /> No Credit Card Required Upfront
@@ -2112,7 +2112,7 @@ export default function LandingPage() {
           </h2>
 
           <p className="text-sky-100 text-sm sm:text-base max-w-2xl mx-auto mb-10 leading-relaxed">
-            Join hundreds of dental surgeries running faster consultations, automated WhatsApp confirmations, and zero-leakage billing. Start your 14-day trial in 60 seconds with no credit card required.
+            Join hundreds of dental surgeries running faster consultations, automated WhatsApp confirmations, and zero-leakage billing. Start your 30-day trial in 60 seconds with no credit card required.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -2120,7 +2120,7 @@ export default function LandingPage() {
               onClick={() => handleOpenSignup('pro')}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-sm font-bold text-slate-900 bg-white hover:bg-slate-100 rounded-xl shadow-xl transition-all transform hover:-translate-y-0.5"
             >
-              <span>Start 14-Day Free Trial (No Card Required)</span>
+              <span>Start 30-Day Free Trial (No Card Required)</span>
               <ArrowRight size={16} />
             </button>
 
@@ -2249,7 +2249,7 @@ export default function LandingPage() {
               </div>
               <div>
                 <h3 className="font-display font-bold text-xl text-slate-900">
-                  {authTab === 'signup' ? 'Start 14-Day Free Trial' : 'Sign In to Your Clinic'}
+                  {authTab === 'signup' ? 'Start 30-Day Free Trial' : 'Sign In to Your Clinic'}
                 </h3>
                 <p className="text-xs text-slate-500">
                   {authTab === 'signup'
@@ -2312,7 +2312,7 @@ export default function LandingPage() {
                     <span className="text-xs font-bold text-sky-800">
                       {INTERNATIONAL_PLANS.find((p) => p.id === selectedPlanForSignup)?.pricing[currency].formattedMonthly}/mo
                     </span>
-                    <span className="block text-[10px] text-emerald-600 font-semibold">14 Days Free</span>
+                    <span className="block text-[10px] text-emerald-600 font-semibold">30 Days Free</span>
                   </div>
                 </div>
 
@@ -2409,7 +2409,7 @@ export default function LandingPage() {
                   disabled={authLoading}
                   className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  {authLoading ? 'Creating Clinic Workspace...' : 'Launch Clinic in 14-Day Free Trial →'}
+                  {authLoading ? 'Creating Clinic Workspace...' : 'Launch Clinic in 30-Day Free Trial →'}
                 </button>
               </form>
             )}

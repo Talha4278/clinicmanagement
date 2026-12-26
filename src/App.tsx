@@ -30,7 +30,7 @@ interface AuthEntryParams {
 
 /**
  * Reads ?mode=signin|signup&plan=starter|pro|enterprise&billing=monthly|annual
- * set by the landing page "Sign In" / "Start 14-Day Free Trial" buttons.
+ * set by the landing page "Sign In" / "Start 30-Day Free Trial" buttons.
  */
 function readAuthEntryParams(): AuthEntryParams {
   const params = new URLSearchParams(window.location.search);

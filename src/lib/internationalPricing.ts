@@ -169,7 +169,7 @@ export const INTERNATIONAL_PLANS: InternationalPlan[] = [
         annualTotal: 17270,
         formattedMonthly: 'Rs. 1,799',
         formattedAnnualMonthly: 'Rs. 1,439',
-        competitorComparison: '25% cheaper than jDent with zero setup cost',
+        competitorComparison: 'No setup fee for the software',
       },
     },
     features: [
@@ -188,7 +188,7 @@ export const INTERNATIONAL_PLANS: InternationalPlan[] = [
       'Advanced Multi-Chair Financial Analytics',
       'Multi-Branch Switching & DSO Sync',
     ],
-    ctaText: 'Start 14-Day Free Trial',
+    ctaText: 'Start 30-Day Free Trial',
   },
   {
     id: 'pro',
@@ -276,7 +276,7 @@ export const INTERNATIONAL_PLANS: InternationalPlan[] = [
       'Up to 5 Doctor/Staff Seats with Role Permissions',
       'Priority WhatsApp & Concierge Onboarding',
     ],
-    ctaText: 'Start 14-Day Free Trial',
+    ctaText: 'Start 30-Day Free Trial',
   },
   {
     id: 'enterprise',
@@ -478,7 +478,7 @@ export const COMPETITOR_COMPARISON_DATA: CompetitorComparisonRow[] = [
     highlightClinsyst: true,
   },
   {
-    feature: 'Free 14-Day Full Access Trial (No Card Needed)',
+    feature: 'Free 30-Day Full Access Trial (No Card Needed)',
     category: 'support',
     clinsyst: true,
     curveDental: false,

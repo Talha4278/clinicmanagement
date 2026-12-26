@@ -110,7 +110,7 @@ export default function SuspendedClinicScreen({
               <div className="text-sm text-gray-700 leading-relaxed">
                 {isExpired ? (
                   <p>
-                    Your 14-day full-featured free trial for <strong className="font-semibold text-gray-900">{clinic.name}</strong> has concluded. Your patient records, invoices, and clinical data are safely preserved.
+                    Your free trial for <strong className="font-semibold text-gray-900">{clinic.name}</strong> has concluded. Your patient records, invoices, and clinical data are safely preserved.
                   </p>
                 ) : (
                   <p>
