@@ -22,6 +22,7 @@ import {
   getDemoStaff,
 } from '../lib/demoData';
 import { applyClinicFilter, isMissingClinicIdColumnError } from '../lib/tenancyQuery';
+import { ReminderData, describeMessage, loadReminderData, saveConsent } from '../lib/whatsappReminders';
 
 interface Props {
   onNewInvoiceForPatient?: (patientId: string) => void;
@@ -170,6 +171,26 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  // Automatic WhatsApp messages. Null when the clinic doesn't have the add-on.
+  const [reminders, setReminders] = useState<ReminderData | null>(null);
+  const [consentChoice, setConsentChoice] = useState<{ patient: string; agreed: boolean } | null>(null);
+  const [consentError, setConsentError] = useState('');
+
+  const consentPatient = patientMode === 'new' ? 'new' : selectedPatient?.id ?? '';
+  const patientAgreed =
+    consentChoice?.patient === consentPatient
+      ? consentChoice.agreed
+      : reminders?.consents.has(consentPatient) ?? false;
+
+  const fetchReminders = useCallback(async () => {
+    try {
+      setReminders(await loadReminderData(activeClinic?.id || 'clinic-dentivista-01'));
+    } catch (err) {
+      console.error('Could not load automatic WhatsApp messages:', err);
+      setReminders(null);
+    }
+  }, [activeClinic?.id]);
+
   const fetchAppointments = useCallback(async () => {
     setLoading(true);
     if (isDemoMode()) {
@@ -252,7 +273,8 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
     fetchAppointments();
     fetchPatients();
     fetchDoctors();
-  }, [fetchAppointments, fetchPatients, fetchDoctors]);
+    fetchReminders();
+  }, [fetchAppointments, fetchPatients, fetchDoctors, fetchReminders]);
 
   // Handle preselected patient if passed
   useEffect(() => {
@@ -291,6 +313,7 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
     setCustomProcedure('');
     setNotes('');
     setModalStatus('scheduled');
+    setConsentChoice(null);
     setError('');
     setShowModal(true);
   }
@@ -319,6 +342,7 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
     }
     setNotes(apt.notes || '');
     setModalStatus(apt.status);
+    setConsentChoice(null);
     setError('');
     setShowModal(true);
   }
@@ -398,6 +422,17 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
       finalPatientId = selectedPatient.id;
     }
 
+    setConsentError('');
+    if (reminders && finalPatientId && patientAgreed !== reminders.consents.has(finalPatientId)) {
+      const failure = await saveConsent(activeClinic?.id || 'clinic-dentivista-01', finalPatientId, patientAgreed);
+      // The booking matters more, so it is still saved
+      if (failure) {
+        setConsentError(
+          `The appointment was saved, but the patient's WhatsApp choice was not: ${failure}. Please edit the appointment and try again.`
+        );
+      }
+    }
+
     if (!finalPatientId) {
       setError('A valid patient is required to book an appointment.');
       setSaving(false);
@@ -474,7 +509,7 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
       }
     }
 
-    await fetchAppointments();
+    await Promise.all([fetchAppointments(), fetchReminders()]);
     setShowModal(false);
     setSaving(false);
   }
@@ -579,6 +614,33 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
           </button>
         </div>
       </div>
+
+      {consentError && (
+        <div className="flex items-center gap-2.5 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-700 text-sm">
+          <AlertCircle size={16} className="text-red-500 flex-shrink-0" />
+          <p className="flex-1">{consentError}</p>
+          <button onClick={() => setConsentError('')} aria-label="Dismiss" className="text-red-400 hover:text-red-600">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {reminders && (
+        <div
+          className={`flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm border ${
+            reminders.usage.used >= reminders.usage.monthly_limit
+              ? 'bg-amber-50 border-amber-200 text-amber-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          <MessageSquare size={16} className="flex-shrink-0" />
+          <p>
+            {reminders.usage.used >= reminders.usage.monthly_limit
+              ? `You've used all ${reminders.usage.monthly_limit} automatic WhatsApp messages for this month. Use the WhatsApp button beside an appointment to message patients yourself.`
+              : `Automatic WhatsApp messages are on. ${reminders.usage.used} of ${reminders.usage.monthly_limit} used this month.`}
+          </p>
+        </div>
+      )}
 
       {/* Stats Overview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -832,6 +894,20 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
                         />
                         {statusLabels[apt.status]}
                       </span>
+                      {(() => {
+                        const message = reminders?.messages.get(apt.id);
+                        if (!message) return null;
+                        const { text, problem } = describeMessage(message);
+                        return (
+                          <p
+                            title={message.error ?? undefined}
+                            className={`mt-1 flex items-center gap-1 text-xs ${problem ? 'text-amber-700' : 'text-gray-500'}`}
+                          >
+                            <MessageSquare size={11} className="flex-shrink-0" />
+                            {text}
+                          </p>
+                        );
+                      })()}
                     </td>
 
                     {/* Actions */}
@@ -1410,6 +1486,25 @@ export default function Appointments({ onNewInvoiceForPatient, preselectedPatien
                   />
                 )}
               </div>
+
+              {reminders && consentPatient && (
+                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-gray-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={patientAgreed}
+                    onChange={e => setConsentChoice({ patient: consentPatient, agreed: e.target.checked })}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-800">
+                      Patient agreed to automatic WhatsApp messages
+                    </span>
+                    <span className="block text-xs text-gray-500">
+                      Sends a confirmation and a reminder for every visit. Untick if they ask to stop.
+                    </span>
+                  </span>
+                </label>
+              )}
 
               {/* Notes */}
               <div>
