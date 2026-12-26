@@ -15,7 +15,7 @@ import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
 interface LoginPageProps {
   onBackToLanding?: () => void;
   initialMode?: 'signin' | 'signup';
-  /** Plan pre-selected from the landing page "Start 14-Day Free Trial" buttons */
+  /** Plan pre-selected from the landing page "Start 30-Day Free Trial" buttons */
   initialPlan?: SubscriptionPlan;
   initialBilling?: 'monthly' | 'annual';
 }
@@ -676,7 +676,7 @@ export default function LoginPage({
               <div className="p-4 bg-sky-50/80 border border-sky-200/80 rounded-2xl flex items-center justify-between text-xs text-sky-950">
                 <div>
                   <p className="font-bold">New to Clinsyst?</p>
-                  <p className="text-[11px] text-sky-800">Set up your clinic with a 14-day free trial</p>
+                  <p className="text-[11px] text-sky-800">Set up your clinic with a 30-day free trial</p>
                 </div>
                 <button
                   type="button"
@@ -694,7 +694,7 @@ export default function LoginPage({
             <div className="space-y-5">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-sky-800 bg-sky-50 px-2.5 py-1 rounded-md border border-sky-100">
-                  14-Day Full Access Trial
+                  30-Day Full Access Trial
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold text-gray-900 mt-1 tracking-tight">
                   Register Your Clinic
@@ -905,7 +905,7 @@ export default function LoginPage({
                 <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-xs text-sky-950 flex items-center gap-2">
                   <CheckCircle2 size={16} className="text-sky-600 flex-shrink-0" />
                   <span>
-                    Your 14-day free trial starts immediately. No credit card required. Includes up to{' '}
+                    Your 30-day free trial starts immediately. No credit card required. Includes up to{' '}
                     <strong>{PLAN_SPECS[signupForm.plan].max_seats} staff seats</strong>.
                   </span>
                 </div>

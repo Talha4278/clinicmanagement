@@ -446,7 +446,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (targetClinic.status === 'trial' && targetClinic.trial_ends_at && new Date() > new Date(targetClinic.trial_ends_at)) {
         return {
-          error: 'Your 14-day free trial has expired. Please send your subscription payment receipt on WhatsApp (03093622732) to activate full membership access.',
+          error: 'Your free trial has expired. Please send your subscription payment receipt on WhatsApp (03093622732) to activate full membership access.',
         };
       }
 

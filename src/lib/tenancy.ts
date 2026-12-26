@@ -28,7 +28,7 @@ export const PLAN_SPECS: Record<SubscriptionPlan, PlanSpec> = {
     price: 'Rs. 1,799 / mo',
     annual_price: 'Rs. 1,439 / mo',
     badge: 'Save 25%',
-    highlight: '25% cheaper than jDent',
+    highlight: 'No setup fee',
     description: 'Perfect for solo dentists. Full EMR, dental charts, scheduling & billing.',
   },
   pro: {
@@ -499,7 +499,7 @@ export async function syncClinicFromDatabase(clinicId: string): Promise<ClinicTe
         tax_label: data.tax_label || existing?.tax_label || 'VAT (5%)',
         currency_symbol: data.currency_symbol || existing?.currency_symbol || 'AED ',
         status: data.status || existing?.status || 'active',
-        trial_ends_at: data.trial_ends_at || existing?.trial_ends_at || new Date(Date.now() + 14 * 86400000).toISOString(),
+        trial_ends_at: data.trial_ends_at || existing?.trial_ends_at || new Date(Date.now() + 30 * 86400000).toISOString(),
         created_at: data.created_at || existing?.created_at || new Date().toISOString(),
       };
 
