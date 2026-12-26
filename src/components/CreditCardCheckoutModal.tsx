@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { SubscriptionPlan } from '../lib/types';
 import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
-import { updateClinicPlan, PLAN_SPECS } from '../lib/tenancy';
+import { PLAN_SPECS } from '../lib/tenancy';
 import { useClinicSettings } from '../lib/clinicSettings';
 import { launchGlobalCheckout } from '../lib/payments';
 
@@ -178,9 +178,6 @@ export default function CreditCardCheckoutModal({
         currency,
         priceDisplay: formattedPrice,
         onSuccess: (details) => {
-          if (clinicId) {
-            updateClinicPlan(clinicId, selectedPlan);
-          }
           if (onSuccess) {
             onSuccess({ transactionId: details.transactionId, planId: selectedPlan });
           }
@@ -211,20 +208,16 @@ export default function CreditCardCheckoutModal({
     }
   }
 
-  // Local Bank Transfer Instant Activation Confirmation
-  function handleConfirmBankTransferActivation() {
+  // Records the transfer on screen. The plan changes once the payment is confirmed.
+  function handleConfirmBankTransfer() {
     setIsProcessing(true);
-    setProcessStep('Recording bank payment confirmation & activating workspace...');
+    setProcessStep('Recording your bank transfer...');
 
     setTimeout(() => {
       const generatedTxId = `PK_BANK_${Date.now().toString(36).toUpperCase()}_${Math.random()
         .toString(36)
         .substring(2, 6)
         .toUpperCase()}`;
-
-      if (clinicId) {
-        updateClinicPlan(clinicId, selectedPlan);
-      }
 
       if (onSuccess) {
         onSuccess({
@@ -271,17 +264,13 @@ export default function CreditCardCheckoutModal({
     setTimeout(() => {
       setProcessStep('2/3: Performing 3D Secure Cardholder Authentication...');
       setTimeout(() => {
-        setProcessStep('3/3: Activating Clinic Subscription in Supabase Database...');
+        setProcessStep('3/3: Waiting for payment confirmation...');
 
         setTimeout(() => {
           const generatedTxId = `ls_sub_${Date.now().toString(36)}_${Math.random()
             .toString(36)
             .substring(2, 7)
             .toUpperCase()}`;
-
-          if (clinicId) {
-            updateClinicPlan(clinicId, selectedPlan);
-          }
 
           if (onSuccess) {
             onSuccess({
@@ -367,15 +356,15 @@ export default function CreditCardCheckoutModal({
                 </div>
                 <div>
                   <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs">
-                    Subscription Activated
+                    Payment Submitted
                   </span>
                   <h4 className="text-xl font-extrabold text-gray-900 mt-2 font-display">
-                    Subscription Upgraded Successfully!
+                    Thank you! We're confirming your payment
                   </h4>
                   <p className="text-xs text-gray-600 max-w-md mx-auto mt-1">
-                    Your clinic workspace has been upgraded to the{' '}
-                    <strong className="text-gray-900 font-bold">{receiptData.planName}</strong> plan.
-                    Seats and concurrent session quotas are active immediately.
+                    Your clinic will move to the{' '}
+                    <strong className="text-gray-900 font-bold">{receiptData.planName}</strong> plan
+                    once the payment is confirmed. For bank transfers, please send your receipt on WhatsApp.
                   </p>
                 </div>
 
@@ -390,7 +379,7 @@ export default function CreditCardCheckoutModal({
                     <span className="font-bold text-gray-900">{clinicName || 'Clinic Workspace'}</span>
                   </div>
                   <div className="flex justify-between pb-2 border-b border-gray-100">
-                    <span className="text-gray-500">Activated Plan:</span>
+                    <span className="text-gray-500">Selected Plan:</span>
                     <span className="font-bold text-sky-700">
                       {receiptData.planName} ({PLAN_SPECS[selectedPlan].max_seats} Seats /{' '}
                       {PLAN_SPECS[selectedPlan].max_sessions} Sessions)
@@ -683,11 +672,11 @@ export default function CreditCardCheckoutModal({
                     <button
                       type="button"
                       disabled={isProcessing}
-                      onClick={handleConfirmBankTransferActivation}
+                      onClick={handleConfirmBankTransfer}
                       className="w-full py-2.5 px-4 rounded-xl border-2 border-emerald-600 text-emerald-900 bg-emerald-50 hover:bg-emerald-100 font-bold text-xs flex items-center justify-center gap-2 transition-all"
                     >
                       <CheckCircle2 size={15} className="text-emerald-700" />
-                      <span>I Have Transferred Payment - Activate {currentPlanMeta.name}</span>
+                      <span>I Have Transferred Payment for {currentPlanMeta.name}</span>
                     </button>
                   </div>
                 </div>

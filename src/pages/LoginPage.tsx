@@ -34,6 +34,7 @@ export default function LoginPage({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [signupNotice, setSignupNotice] = useState('');
   const [sessionExceeded, setSessionExceeded] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -186,11 +187,13 @@ export default function LoginPage({
     }
 
     setLoading(true);
-    const { error: regError } = await registerClinic(signupForm);
+    const { error: regError, needsEmailConfirmation } = await registerClinic(signupForm);
     if (regError) {
       setError(regError);
-      setLoading(false);
+    } else if (needsEmailConfirmation) {
+      setSignupNotice(`We sent a confirmation link to ${signupForm.email.trim()}. Open it, then sign in here.`);
     }
+    setLoading(false);
   }
 
   const productFeatures = [
@@ -401,6 +404,13 @@ export default function LoginPage({
               >
                 ✕
               </button>
+            </div>
+          )}
+
+          {signupNotice && (
+            <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-5">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+              <p className="text-emerald-800 text-xs font-medium leading-relaxed">{signupNotice}</p>
             </div>
           )}
 

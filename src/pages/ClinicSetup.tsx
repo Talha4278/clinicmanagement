@@ -24,7 +24,7 @@ import {
 } from '../lib/types';
 import { detectVisitorCurrency, saveManualCurrency } from '../lib/geoPricing';
 import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
-import { updateClinicPlan, updateClinicTenantProfile, PLAN_SPECS } from '../lib/tenancy';
+import { updateClinicTenantProfile, PLAN_SPECS } from '../lib/tenancy';
 import {
   ClinicBadgeIcon,
   PRESET_BADGE_ICONS,
@@ -2308,7 +2308,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                           🛡️ 256-Bit SSL Encrypted
                         </span>
                         <span className="px-2.5 py-1 bg-white rounded-lg border border-gray-200 shadow-2xs flex items-center gap-1 text-gray-800">
-                          ⚡ Instant Activation
+                          Activated once confirmed
                         </span>
                       </div>
 
@@ -2466,10 +2466,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
         clinicName={activeClinic?.name || form.clinic_name || ''}
         customerEmail={activeClinic?.owner_email || user?.email || ''}
         onSuccess={({ transactionId, planId }) => {
-          if (activeClinic?.id) {
-            updateClinicPlan(activeClinic.id, planId);
-          }
-          setPlanSuccessNotice(`Payment Authorized! Activated ${PLAN_SPECS[planId].name} plan (Ref: ${transactionId}).`);
+          setPlanSuccessNotice(`Payment submitted for ${PLAN_SPECS[planId].name} (Ref: ${transactionId}). Your plan updates once it is confirmed.`);
           setTimeout(() => setPlanSuccessNotice(null), 5000);
         }}
       />

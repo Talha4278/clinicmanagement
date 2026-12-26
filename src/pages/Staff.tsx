@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, UserCheck, UserX, X, AlertCircle, Shield, Eye, EyeOff, Sparkles, Lock, ArrowUpRight, CheckCircle2, Landmark, MessageSquare, CreditCard, UserCog } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, createDetachedAuthClient } from '../lib/supabase';
 import { Staff as StaffType, StaffRole, SubscriptionPlan } from '../lib/types';
 import { useAuth } from '../contexts/AuthContext';
-import { checkSeatLimit, PLAN_SPECS, updateClinicPlan, getTenantStaff, saveTenantStaff, saveTenantStaffMember } from '../lib/tenancy';
+import { checkSeatLimit, PLAN_SPECS, getTenantStaff, saveTenantStaff } from '../lib/tenancy';
 import { isDemoMode, DEMO_STAFF_MEMBERS } from '../lib/demoData';
 import { applyClinicFilter, isMissingClinicIdColumnError } from '../lib/tenancyQuery';
 import { detectVisitorCurrency } from '../lib/geoPricing';
@@ -170,7 +170,9 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
     if (editStaff) {
       const { error } = await supabase.from('staff').update(payload).eq('id', editStaff.id).eq('clinic_id', clinicId);
       if (error) {
-        console.warn('Supabase staff update warning:', error.message);
+        setError(`Could not save staff member: ${error.message}`);
+        setSaving(false);
+        return;
       }
 
       // Update in local tenant store
@@ -178,7 +180,7 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
         ...editStaff,
         ...payload,
       };
-      saveTenantStaffMember(updatedStaff, form.password || undefined);
+      saveTenantStaff(updatedStaff);
 
       const emailChanged = payload.email !== editStaff.email;
       const passwordChanged = !!form.password;
@@ -223,86 +225,40 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
     } else {
       // Adding new staff member with their respective role (doctor, receptionist, admin)
       const clinicId = activeClinic?.id || 'clinic-dentivista-01';
-      let authUserId: string | null = null;
 
-      // 1. Attempt Supabase Auth Sign Up
-      try {
-        const { data: { session: adminSession } } = await supabase.auth.getSession();
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email: form.email.trim(),
-          password: form.password,
-          options: {
-            data: {
-              name: form.name.trim(),
-              clinic_id: clinicId,
-              clinic_name: activeClinic?.name,
-              role: form.role,
-              phone: form.phone.trim() || undefined,
-              specialization: form.specialization.trim() || undefined,
-            },
-          },
-        });
-
-        if (authError) {
-          console.warn('Supabase auth signup notice for staff member:', authError.message);
-        }
-
-        if (authData?.user) {
-          authUserId = authData.user.id;
-        }
-
-        // Restore admin session (signUp may switch context)
-        if (adminSession) {
-          await supabase.auth.setSession({
-            access_token: adminSession.access_token,
-            refresh_token: adminSession.refresh_token,
-          });
-        }
-      } catch (authErr) {
-        console.warn('Supabase auth notice for staff member:', authErr);
-      }
-
-      // 2. Insert into Supabase staff table with respective role and clinic_id
-      let dbStaffId: string | null = null;
-      try {
-        const staffInsertPayload: any = {
-          ...payload,
-          clinic_id: clinicId,
-          active: true,
-        };
-        if (authUserId) {
-          staffInsertPayload.user_id = authUserId;
-        }
-
-        const { data: insertedData, error: insertError } = await supabase
-          .from('staff')
-          .insert(staffInsertPayload)
-          .select()
-          .maybeSingle();
-
-        if (insertError) {
-          console.warn('Supabase staff table insert notice:', insertError.message);
-        } else if (insertedData) {
-          dbStaffId = insertedData.id;
-        }
-      } catch (dbErr) {
-        console.warn('Database staff insert notice:', dbErr);
-      }
-
-      // 3. Register in local tenant credentials and local staff storage
-      const newStaffRecord: StaffType = {
-        id: dbStaffId || `staff-${Date.now()}`,
-        user_id: authUserId || `user-${Date.now()}`,
-        clinic_id: clinicId,
-        name: form.name.trim(),
-        role: form.role,
+      // 1. Create their login without replacing the admin's own session
+      const { data: authData, error: authError } = await createDetachedAuthClient().auth.signUp({
         email: form.email.trim(),
-        phone: form.phone.trim() || null,
-        specialization: form.specialization.trim() || null,
-        active: true,
-        created_at: new Date().toISOString(),
-      };
-      saveTenantStaffMember(newStaffRecord, form.password);
+        password: form.password,
+        options: {
+          data: {
+            name: form.name.trim(),
+            phone: form.phone.trim() || undefined,
+            specialization: form.specialization.trim() || undefined,
+          },
+        },
+      });
+
+      // Supabase returns a user with no identities when the email already has a login
+      if (authError || !authData.user || authData.user.identities?.length === 0) {
+        setError(authError?.message || 'This email already has a login. Please use a different email.');
+        setSaving(false);
+        return;
+      }
+
+      // 2. Add them to this clinic
+      const { data: insertedStaff, error: insertError } = await supabase
+        .from('staff')
+        .insert({ ...payload, clinic_id: clinicId, active: true, user_id: authData.user.id })
+        .select()
+        .single();
+
+      if (insertError) {
+        setError(`Could not add staff member: ${insertError.message}`);
+        setSaving(false);
+        return;
+      }
+      saveTenantStaff(insertedStaff);
     }
 
     await fetchStaff();
@@ -313,9 +269,11 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
   async function toggleActive(s: StaffType) {
     if (!isAdmin || s.id === currentStaff?.id) return;
     const clinicId = activeClinic?.id || 'clinic-dentivista-01';
-    try {
-      await supabase.from('staff').update({ active: !s.active }).eq('id', s.id).eq('clinic_id', clinicId);
-    } catch {}
+    const { error } = await supabase.from('staff').update({ active: !s.active }).eq('id', s.id).eq('clinic_id', clinicId);
+    if (error) {
+      alert(`Could not update ${s.name}: ${error.message}`);
+      return;
+    }
     const updated = { ...s, active: !s.active };
     saveTenantStaff(updated);
     setStaffList(prev => prev.map(st => st.id === s.id ? updated : st));
@@ -848,7 +806,7 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-emerald-200/60">
                   <span className="text-[10px] text-emerald-800 italic">
-                    Instant subscription activation upon sending receipt screenshot to <strong>03093622732</strong>.
+                    Subscription is activated after we check your receipt screenshot, sent to <strong>03093622732</strong>.
                   </span>
                   <a
                     href={`https://wa.me/923093622732?text=${encodeURIComponent(
@@ -898,24 +856,6 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
                   <CreditCard size={14} />
                   <span>{planCurrency === 'PKR' ? 'Proceed to Checkout & Transfer' : 'Pay with Card (Lemon Squeezy)'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!activeClinic?.id) return;
-                    const ok = updateClinicPlan(activeClinic.id, selectedPlan);
-                    if (ok) {
-                      setPlanSuccessNotice(`Successfully switched to ${PLAN_SPECS[selectedPlan].name}!`);
-                      setTimeout(() => {
-                        setPlanSuccessNotice(null);
-                        setShowPlanModal(false);
-                      }, 1200);
-                    }
-                  }}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-all flex items-center gap-1.5"
-                >
-                  <Sparkles size={14} />
-                  <span>Quick Switch</span>
-                </button>
               </div>
             </div>
           </div>
@@ -933,7 +873,7 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
         clinicName={activeClinic?.name || ''}
         customerEmail={activeClinic?.owner_email || ''}
         onSuccess={({ transactionId, planId }) => {
-          setPlanSuccessNotice(`Payment Authorized! Upgraded to ${PLAN_SPECS[planId].name} (Ref: ${transactionId}).`);
+          setPlanSuccessNotice(`Payment submitted for ${PLAN_SPECS[planId].name} (Ref: ${transactionId}). Your plan updates once it is confirmed.`);
           setTimeout(() => setPlanSuccessNotice(null), 4000);
         }}
       />

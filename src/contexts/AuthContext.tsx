@@ -5,9 +5,9 @@ import { Staff, ClinicTenant, ClinicSignUpData, ActiveSession } from '../lib/typ
 import {
   getActiveClinic,
   setActiveClinic,
-  getAllClinics,
   registerNewClinic,
-  findTenantUser,
+  loadStaffForUser,
+  removeLegacyStoredCredentials,
   syncClinicFromDatabase,
   CLINIC_TENANT_EVENT,
 } from '../lib/tenancy';
@@ -45,12 +45,15 @@ interface AuthContextValue {
     activeCount?: number;
     maxSessions?: number;
   }>;
-  registerClinic: (data: ClinicSignUpData) => Promise<{ error: string | null }>;
+  registerClinic: (data: ClinicSignUpData) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
   switchClinicTenant: (clinicId: string) => void;
   signInAsDemo: (role?: 'admin' | 'doctor' | 'receptionist') => void;
   signOut: () => Promise<void>;
   refreshClinicStatus: () => Promise<ClinicTenant | null>;
 }
+
+const UNLINKED_ACCOUNT_MESSAGE =
+  'This login is not linked to an active clinic account. Please ask your clinic administrator or contact support.';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -102,116 +105,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [terminatedNotice, setTerminatedNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function fetchStaff(currentUser: { id: string; email?: string | null; app_metadata?: any; user_metadata?: any }): Promise<ClinicTenant | null> {
-    try {
-      let staffData: Staff | null = null;
-      let clinicId: string | null = null;
-
-      // 1. Check staff by user_id
-      const { data: byUserId, error: errUserId } = await supabase
-        .from('staff')
-        .select('*')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      if (byUserId && !errUserId) {
-        staffData = byUserId;
-        clinicId = byUserId.clinic_id;
-      }
-
-      // 2. Fallback: Check staff by email (and link user_id if missing)
-      if (!staffData && currentUser.email) {
-        const { data: byEmail, error: errEmail } = await supabase
-          .from('staff')
-          .select('*')
-          .ilike('email', currentUser.email.trim())
-          .maybeSingle();
-
-        if (byEmail && !errEmail) {
-          const matchedStaff = byEmail as Staff;
-          staffData = matchedStaff;
-          clinicId = matchedStaff.clinic_id || null;
-          if (!matchedStaff.user_id) {
-            await supabase.from('staff').update({ user_id: currentUser.id }).eq('id', matchedStaff.id);
-            matchedStaff.user_id = currentUser.id;
-          }
-        }
-      }
-
-      // 3. Fallback: app_metadata / user_metadata clinic_id
-      if (!clinicId) {
-        clinicId = (currentUser.app_metadata?.clinic_id || currentUser.user_metadata?.clinic_id) as string | null;
-      }
-
-      // 4. Fallback: Check clinics table by owner_email
-      if (!clinicId && currentUser.email) {
-        const { data: clinicByOwner } = await supabase
-          .from('clinics')
-          .select('*')
-          .ilike('owner_email', currentUser.email.trim())
-          .maybeSingle();
-        if (clinicByOwner?.id) {
-          clinicId = clinicByOwner.id;
-        }
-      }
-
-      // 5. Fallback: check saved staff session in localStorage
-      if (!clinicId) {
-        const savedSession = localStorage.getItem('clinsyst_active_staff_session');
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession);
-            if (parsed?.staff?.clinic_id && (parsed?.user?.id === currentUser.id || parsed?.user?.email === currentUser.email)) {
-              clinicId = parsed.staff.clinic_id;
-            }
-          } catch {}
-        }
-      }
-
-      // 6. Fallback: check all registered clinics in local storage
-      if (!clinicId && currentUser.email) {
-        const all = getAllClinics();
-        const foundLocal = all.find(c => c.owner_email && c.owner_email.toLowerCase() === currentUser.email?.toLowerCase());
-        if (foundLocal?.id) {
-          clinicId = foundLocal.id;
-        }
-      }
-
-      if (clinicId) {
-        // ALWAYS fetch clinic identity directly from clinics table against user's clinic ID!
-        const synced = await syncClinicFromDatabase(clinicId);
-        if (synced) {
-          setActiveClinicState(synced);
-          localStorage.setItem('clinsyst_active_clinic_id', synced.id);
-        } else {
-          const fallback = setActiveClinic(clinicId);
-          setActiveClinicState(fallback);
-        }
-
-        if (staffData) {
-          setStaff(staffData);
-        } else {
-          const synthesizedStaff: Staff = {
-            id: `staff-${clinicId}-admin`,
-            user_id: currentUser.id,
-            clinic_id: clinicId,
-            name: currentUser.user_metadata?.name || synced?.owner_name || 'Clinic Administrator',
-            role: (currentUser.app_metadata?.role as any) || 'admin',
-            email: currentUser.email || '',
-            phone: synced?.phone || '',
-            specialization: synced?.tagline || 'Clinic Lead',
-            active: true,
-            created_at: new Date().toISOString(),
-          };
-          setStaff(synthesizedStaff);
-        }
-
-        return synced;
-      }
-    } catch (err) {
-      console.warn('fetchStaff error:', err);
+  async function fetchStaff(currentUser: User): Promise<{ staff: Staff; clinic: ClinicTenant } | null> {
+    const staffData = await loadStaffForUser(currentUser);
+    if (!staffData?.active || !staffData.clinic_id) {
+      setStaff(null);
+      setTerminatedNotice(UNLINKED_ACCOUNT_MESSAGE);
+      await supabase.auth.signOut();
+      return null;
     }
-    return null;
+
+    const clinic = (await syncClinicFromDatabase(staffData.clinic_id)) || setActiveClinic(staffData.clinic_id);
+    setActiveClinicState(clinic);
+    setStaff(staffData);
+    return { staff: staffData, clinic };
   }
 
   function refreshSessions() {
@@ -273,7 +179,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cleanupTerminationListener = listenForSessionTermination((reason) => {
       setTerminatedNotice(reason || 'Your session was terminated from another browser or device.');
       localStorage.removeItem('dentivista_demo_role');
-      localStorage.removeItem('clinsyst_active_staff_session');
       setUser(null);
       setStaff(null);
       setSession(null);
@@ -294,6 +199,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Clear demo role so landing page "Sign In" doesn't trap the user in demo mode
       localStorage.removeItem('dentivista_demo_role');
     }
+
+    removeLegacyStoredCredentials();
 
     // Safety guard: ensure loading state is NEVER stuck indefinitely
     let authSettled = false;
@@ -343,43 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       markAuthSettled();
     }
 
-    // 2. Initial session restore for tenant user
-    const savedTenantUserJson = !isExplicitSignIn && !isExplicitSignUp ? localStorage.getItem('clinsyst_active_staff_session') : null;
-    if (savedTenantUserJson) {
-      try {
-        const saved = JSON.parse(savedTenantUserJson);
-        if (saved?.staff && saved?.user) {
-          setStaff(saved.staff);
-          setUser(saved.user);
-          const tenantClinicId = saved.staff.clinic_id || getActiveClinic().id;
-          if (tenantClinicId) {
-            syncClinicFromDatabase(tenantClinicId).then((synced) => {
-              if (synced) setActiveClinicState(synced);
-            });
-          }
-
-          // Re-heartbeat or register session
-          const ok = heartbeatSession();
-          if (!ok) {
-            registerSession({
-              clinicId: tenantClinicId,
-              userId: saved.staff.user_id || `user-${saved.staff.id}`,
-              userEmail: saved.staff.email,
-              userName: saved.staff.name,
-              role: saved.staff.role,
-              forceTerminateOldest: true,
-            });
-          }
-
-          refreshSessions();
-          markAuthSettled();
-        }
-      } catch (err) {
-        console.warn('Failed to parse saved tenant session:', err);
-      }
-    }
-
-    // 3. Supabase Auth session restoration with timeout and automatic error recovery
+    // 2. Supabase Auth session restoration with timeout and automatic error recovery
     async function initSupabaseSession() {
       try {
         const sessionPromise = supabase.auth.getSession();
@@ -411,7 +282,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (activeSession.user) {
             try {
               await Promise.race([
-                fetchStaff(activeSession.user),
+                fetchStaff(activeSession.user).then((account) => {
+                  // Closing or reloading the tab ends the device session, so start it again
+                  if (!account || heartbeatSession()) return;
+                  registerSession({
+                    clinicId: account.clinic.id,
+                    userId: activeSession.user.id,
+                    userEmail: account.staff.email,
+                    userName: account.staff.name,
+                    role: account.staff.role,
+                    forceTerminateOldest: true,
+                  });
+                }),
                 new Promise((resolve) => setTimeout(resolve, 1200)),
               ]);
             } catch (staffErr) {
@@ -437,8 +319,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fetchStaff(session.user),
             new Promise((resolve) => setTimeout(resolve, 1500)),
           ]);
-        } catch {}
-      } else if (!localStorage.getItem('dentivista_demo_role') && !localStorage.getItem('clinsyst_active_staff_session')) {
+        } catch (staffErr) {
+          console.warn('fetchStaff error after auth change:', staffErr);
+        }
+      } else if (!localStorage.getItem('dentivista_demo_role')) {
         setStaff(null);
       }
       markAuthSettled();
@@ -485,48 +369,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [user, activeClinic.id]);
 
-  async function registerClinic(data: ClinicSignUpData): Promise<{ error: string | null }> {
-    setLoading(true);
+  async function registerClinic(
+    data: ClinicSignUpData
+  ): Promise<{ error: string | null; needsEmailConfirmation?: boolean }> {
     const result = await registerNewClinic(data);
-    if (result.error) {
-      setLoading(false);
-      return { error: result.error };
+    if (result.error) return { error: result.error };
+    if (!result.user || !result.staff) {
+      return { error: null, needsEmailConfirmation: result.needsEmailConfirmation };
     }
 
-    // Immediately log in as the newly created clinic owner
-    const newUser: User = {
-      id: result.staff.user_id || `user-${result.staff.id}`,
-      email: result.staff.email,
-      app_metadata: { clinic_id: result.clinic.id, role: 'admin' },
-      user_metadata: { name: result.staff.name, clinic_name: result.clinic.name },
-      aud: 'authenticated',
-      created_at: new Date().toISOString(),
-    } as User;
+    const clinicId = result.staff.clinic_id!;
+    const clinic = (await syncClinicFromDatabase(clinicId)) || setActiveClinic(clinicId);
 
     localStorage.removeItem('dentivista_demo_role');
     cleanLegacyDemoData();
-    purgeClinicDemoData(result.clinic.id);
-    localStorage.setItem(
-      'clinsyst_active_staff_session',
-      JSON.stringify({ staff: result.staff, user: newUser })
-    );
+    purgeClinicDemoData(clinic.id);
 
-    // Register active session for newly created clinic
     registerSession({
-      clinicId: result.clinic.id,
-      userId: newUser.id,
+      clinicId: clinic.id,
+      userId: result.user.id,
       userEmail: result.staff.email,
       userName: result.staff.name,
-      role: 'admin',
+      role: result.staff.role,
       forceTerminateOldest: true,
     });
 
-    setUser(newUser);
+    setUser(result.user);
     setStaff(result.staff);
-    setActiveClinicState(result.clinic);
+    setActiveClinicState(clinic);
     refreshSessions();
-    setLoading(false);
-
     return { error: null };
   }
 
@@ -550,90 +421,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     activeCount?: number;
     maxSessions?: number;
   }> {
-    // 1. Check if user is in multi-tenant registry
-    const tenantUser = findTenantUser(email);
-    if (tenantUser) {
-      if (tenantUser.passwordHash && tenantUser.passwordHash !== password) {
-        return { error: 'Invalid password. Please check your credentials.' };
-      }
-
-      // Sync latest status from database
-      const dbClinic = await syncClinicFromDatabase(tenantUser.clinicId);
-      const clinic = dbClinic || setActiveClinic(tenantUser.clinicId);
-
-      if (clinic.status === 'suspended') {
-        return { error: 'Your clinic membership access is currently suspended/deactivated. Please send your subscription payment receipt on WhatsApp (03093622732) to reactivate access.' };
-      }
-
-      if (clinic.status === 'trial' && clinic.trial_ends_at && new Date() > new Date(clinic.trial_ends_at)) {
-        return { error: 'Your 14-day free trial has expired. Please send your subscription payment receipt on WhatsApp (03093622732) to activate full membership access.' };
-      }
-
-      setActiveClinicState(clinic);
-
-      const staffObj: Staff = {
-        id: tenantUser.staffId,
-        user_id: `user-${tenantUser.staffId}`,
-        clinic_id: tenantUser.clinicId,
-        name: tenantUser.name,
-        role: tenantUser.role,
-        email: tenantUser.email,
-        phone: '',
-        specialization: 'Clinic Member',
-        active: true,
-        created_at: new Date().toISOString(),
-      };
-
-      const userObj: User = {
-        id: staffObj.user_id!,
-        email: staffObj.email,
-        app_metadata: { clinic_id: tenantUser.clinicId, role: tenantUser.role },
-        user_metadata: { name: staffObj.name, clinic_name: clinic.name },
-        aud: 'authenticated',
-        created_at: new Date().toISOString(),
-      } as User;
-
-      // Register session with concurrent session limit enforcement
-      const sessionResult = registerSession({
-        clinicId: clinic.id,
-        userId: userObj.id,
-        userEmail: staffObj.email,
-        userName: staffObj.name,
-        role: staffObj.role,
-        forceTerminateOldest,
-      });
-
-      if (!sessionResult.success) {
-        return {
-          error: sessionResult.error || 'Concurrent session limit reached.',
-          sessionExceeded: true,
-          activeCount: sessionResult.activeCount,
-          maxSessions: sessionResult.maxSessions,
-        };
-      }
-
-      localStorage.removeItem('dentivista_demo_role');
-      cleanLegacyDemoData();
-      purgeClinicDemoData(clinic.id);
-      localStorage.setItem(
-        'clinsyst_active_staff_session',
-        JSON.stringify({ staff: staffObj, user: userObj })
-      );
-
-      setStaff(staffObj);
-      setUser(userObj);
-      refreshSessions();
-      return { error: null };
-    }
-
-    // 2. Otherwise authenticate against Supabase Auth
     const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
 
     // Register active session for Supabase user
     if (authData.user) {
-      const syncedClinic = await fetchStaff(authData.user);
-      const targetClinic = syncedClinic || getActiveClinic();
+      let account: Awaited<ReturnType<typeof fetchStaff>>;
+      try {
+        account = await fetchStaff(authData.user);
+      } catch (staffErr) {
+        console.warn('fetchStaff error during sign in:', staffErr);
+        await supabase.auth.signOut();
+        return { error: 'Could not load your clinic account. Please try again.' };
+      }
+      if (!account) return { error: UNLINKED_ACCOUNT_MESSAGE };
+      const targetClinic = account.clinic;
 
       if (targetClinic.status === 'suspended') {
         await supabase.auth.signOut();
@@ -652,8 +454,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clinicId: targetClinic.id,
         userId: authData.user.id,
         userEmail: authData.user.email || email,
-        userName: authData.user.user_metadata?.name || targetClinic.owner_name || 'Clinic Staff',
-        role: (authData.user.app_metadata?.role as any) || 'admin',
+        userName: account.staff.name,
+        role: account.staff.role,
         forceTerminateOldest,
       });
 
@@ -682,7 +484,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     seedDemoData(true);
     const demoStaff = DEMO_STAFF_MAP[role] || DEMO_STAFF_MAP.doctor;
     localStorage.setItem('dentivista_demo_role', role);
-    localStorage.removeItem('clinsyst_active_staff_session');
     setStaff(demoStaff);
     const demoUser = {
       id: demoStaff.user_id!,
@@ -710,7 +511,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function signOut() {
     endCurrentSession();
     localStorage.removeItem('dentivista_demo_role');
-    localStorage.removeItem('clinsyst_active_staff_session');
     localStorage.removeItem('clinsyst_active_clinic_id');
     localStorage.removeItem('clinsyst_clinic_settings');
     setUser(null);
