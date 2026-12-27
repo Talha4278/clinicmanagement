@@ -2,12 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Building2, Save, Upload, RefreshCw, CheckCircle2,
   Phone, Mail, MapPin, Globe, FileText, Image as ImageIcon,
-  Stethoscope, Sparkles, Activity,
+  Stethoscope, Activity,
   Plus, Trash2, Edit2, Check, X, Search, AlertCircle,
   Loader2, Clock, Receipt, CreditCard,
   MessageSquare,
   ShieldCheck,
-  Landmark, Palette, UserCog
+  Palette, UserCog
 } from 'lucide-react';
 import StaffManagement from './Staff';
 import { useTheme } from '../contexts/ThemeContext';
@@ -23,16 +23,14 @@ import {
   SubscriptionPlan,
 } from '../lib/types';
 import { detectVisitorCurrency, saveManualCurrency } from '../lib/geoPricing';
-import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
+import { INTERNATIONAL_PLANS, formatPlanPrice } from '../lib/internationalPricing';
 import { updateClinicTenantProfile, PLAN_SPECS } from '../lib/tenancy';
 import {
   ClinicBadgeIcon,
   PRESET_BADGE_ICONS,
   parseClinicBranding,
 } from '../components/ClinicBadgeIcon';
-import CreditCardCheckoutModal from '../components/CreditCardCheckoutModal';
-import ManualPaymentContact from '../components/ManualPaymentContact';
-import { CARD_PAYMENTS_ENABLED } from '../lib/payments';
+import ContactSalesModal from '../components/ContactSales';
 
 const TIMEZONE_OPTIONS = [
   { value: 'Asia/Dubai', label: 'Asia/Dubai (GST, GMT+4) — UAE, Oman', flag: '🇦🇪', region: 'UAE / GCC' },
@@ -75,7 +73,7 @@ export interface ClinicSetupProps {
 }
 
 export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps = {}) {
-  const { activeClinic, user } = useAuth();
+  const { activeClinic } = useAuth();
   const { settings, updateSettings } = useClinicSettings();
   const { theme, setTheme, themeConfig } = useTheme();
   const initialBranding = parseClinicBranding(
@@ -120,18 +118,14 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
   // Pricing & Subscription state for activeTab === 'payments'
   // Pricing & Subscription state for activeTab === 'subscriptions'
   const [pricingCurrency, setPricingCurrency] = useState<'PKR' | 'USD'>('PKR');
-  const [visitorCountryCode, setVisitorCountryCode] = useState<string>('PK');
-  const [devGeoSimulation, setDevGeoSimulation] = useState<'auto' | 'PK' | 'INTL'>('auto');
   const [pricingBillingCycle, setPricingBillingCycle] = useState<'monthly' | 'annual'>('annual');
   const [selectedPlanTier, setSelectedPlanTier] = useState<SubscriptionPlan>(activeClinic?.plan || 'pro');
-  const [planSuccessNotice, setPlanSuccessNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     detectVisitorCurrency().then((res) => {
       if (isMounted) {
         setPricingCurrency(res.currency === 'PKR' ? 'PKR' : 'USD');
-        setVisitorCountryCode(res.countryCode || (res.currency === 'PKR' ? 'PK' : 'US'));
       }
     });
     return () => {
@@ -139,38 +133,16 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
     };
   }, []);
 
-  const isDevMode = Boolean(
-    import.meta.env.DEV ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-       window.location.hostname === '127.0.0.1'))
-  );
-
-  const effectiveCountryCode =
-    isDevMode && devGeoSimulation !== 'auto'
-      ? (devGeoSimulation === 'PK' ? 'PK' : 'US')
-      : visitorCountryCode;
-
-  // Real-time regional evaluation: either detected as PK or manually selected PKR
-  const isPakistan = pricingCurrency === 'PKR' || (effectiveCountryCode === 'PK' && pricingCurrency !== 'USD');
-  const showInternationalPayment = isDevMode && devGeoSimulation === 'auto' ? true : !isPakistan;
-  const showCardCheckout = CARD_PAYMENTS_ENABLED && showInternationalPayment;
-  const showPakistanLocalPayment = isDevMode && devGeoSimulation === 'auto' ? true : isPakistan;
-
-  const selectedPlanMeta =
-    INTERNATIONAL_PLANS.find((p) => p.id === selectedPlanTier) || INTERNATIONAL_PLANS[1];
-
   function handlePlanSelectionFlow(planId: SubscriptionPlan) {
     setSelectedPlanTier(planId);
-    setShowCardCheckoutModal(true);
+    setShowContactSales(true);
   }
 
 
   // Clock in clinic timezone
   const [currentTime, setCurrentTime] = useState('');
 
-  const [checkoutTestStatus, setCheckoutTestStatus] = useState<string | null>(null);
-  const [showCardCheckoutModal, setShowCardCheckoutModal] = useState(false);
+  const [showContactSales, setShowContactSales] = useState(false);
 
 
 
@@ -1960,7 +1932,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
       )}
 
       {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* TAB 4: SUBSCRIPTION PLANS & PAYMENT METHOD HUB (PLACED LAST)        */}
+      {/* TAB 4: SUBSCRIPTION PLANS (PLACED LAST)                             */}
       {/* ─────────────────────────────────────────────────────────────────── */}
       {activeTab === 'subscriptions' && (
         <div className="space-y-6">
@@ -1976,7 +1948,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                     💳
                   </span>
                   <h3 className="text-base font-bold text-gray-900">
-                    Subscription Plans & Payment Methods
+                    Subscription Plans
                   </h3>
                   <span
                     className="text-xs px-2.5 py-0.5 rounded-full font-bold"
@@ -1986,7 +1958,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mt-1 max-w-2xl">
-                  Choose the plan tier that fits your practice capacity and staff team size. Pricing is automatically tailored to your region with direct local bank transfer for Pakistan and card checkout for international clinics.
+                  Choose the plan tier that fits your practice capacity and staff team size. Contact sales to start, renew or change your plan.
                 </p>
               </div>
 
@@ -1998,7 +1970,6 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                     type="button"
                     onClick={() => {
                       setPricingCurrency('USD');
-                      setVisitorCountryCode('US');
                       saveManualCurrency('USD');
                     }}
                     className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
@@ -2014,7 +1985,6 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                     type="button"
                     onClick={() => {
                       setPricingCurrency('PKR');
-                      setVisitorCountryCode('PK');
                       saveManualCurrency('PKR');
                     }}
                     className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
@@ -2057,23 +2027,6 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
               </div>
             </div>
 
-
-            {/* Plan Upgrade Success Banner */}
-            {planSuccessNotice && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl text-xs font-semibold flex items-center justify-between animate-in fade-in">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-700 flex-shrink-0" />
-                  <span>{planSuccessNotice}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPlanSuccessNotice(null)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
 
             {/* Pricing Plans Grid (Starter, Pro, Enterprise) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -2185,7 +2138,7 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                             }}
                             className="w-full text-center text-[10px] text-sky-700 font-semibold hover:underline"
                           >
-                            {showCardCheckout ? 'Renew or Pay via Card ➔' : showPakistanLocalPayment ? 'Renew / Transfer via Bank or Raast ➔' : 'Renew ➔'}
+                            Contact Sales to renew
                           </button>
                         </div>
                       ) : (
@@ -2197,17 +2150,8 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
                           }}
                           className="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
                         >
-                          {showCardCheckout ? (
-                            <>
-                              <CreditCard size={14} />
-                              <span>Checkout {plan.name}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Landmark size={14} />
-                              <span>Select & Pay {plan.name}</span>
-                            </>
-                          )}
+                          <MessageSquare size={14} />
+                          <span>Contact Sales</span>
                         </button>
                       )}
                     </div>
@@ -2216,277 +2160,16 @@ export default function ClinicSetup({ initialTab = 'profile' }: ClinicSetupProps
               })}
             </div>
 
-            {/* Payment Settlement Methods */}
-            <div id="payment-methods-section" className="space-y-4">
-              {/* Development Mode Multi-Region Testing Bar */}
-              {isDevMode && (
-                <div className="p-3 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 font-extrabold text-[10px] uppercase tracking-wider">
-                      🛠️ Dev Mode (Localhost)
-                    </span>
-                    <span className="text-[11px] font-medium text-amber-900">
-                      Both Pakistan Bank Transfer & International Card Checkout are enabled for testing.
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
-                    <span className="text-gray-500 font-normal">Simulate IP:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDevGeoSimulation('auto');
-                        setPricingCurrency(visitorCountryCode === 'PK' ? 'PKR' : 'USD');
-                      }}
-                      className={`px-2 py-1 rounded-lg border transition-all ${
-                        devGeoSimulation === 'auto'
-                          ? 'bg-amber-900 text-white border-amber-900 shadow-2xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      All (Dev)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDevGeoSimulation('PK');
-                        setPricingCurrency('PKR');
-                      }}
-                      className={`px-2 py-1 rounded-lg border transition-all ${
-                        devGeoSimulation === 'PK'
-                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      🇵🇰 Pakistan Only
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDevGeoSimulation('INTL');
-                        setPricingCurrency('USD');
-                      }}
-                      className={`px-2 py-1 rounded-lg border transition-all ${
-                        devGeoSimulation === 'INTL'
-                          ? 'bg-sky-700 text-white border-sky-700 shadow-2xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      🌐 International Only
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div
-                className={`grid ${
-                  showInternationalPayment && showPakistanLocalPayment
-                    ? 'grid-cols-1 lg:grid-cols-2'
-                    : 'grid-cols-1 max-w-2xl mx-auto'
-                } gap-5`}
-              >
-                {/* Option 1: Credit & Debit Card Checkout (Shown only outside Pakistan or in Dev Mode) */}
-                {showCardCheckout && (
-                  <div className="p-5 rounded-2xl border-2 border-sky-300 bg-gradient-to-br from-sky-50/60 via-white to-indigo-50/40 space-y-4 flex flex-col justify-between shadow-sm relative overflow-hidden">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                          <CreditCard size={18} className="text-sky-600" />
-                          Credit & Debit Card Checkout
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-xs flex items-center gap-1">
-                          <ShieldCheck size={11} />
-                          International Checkout
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-gray-600 leading-relaxed">
-                        Automated online subscription checkout for <strong>Visa, Mastercard, American Express, Apple Pay, & Google Pay</strong>. International VAT, compliance, and multi-currency invoicing handled seamlessly.
-                      </p>
-
-                      <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-gray-700 pt-1">
-                        <span className="px-2.5 py-1 bg-white rounded-lg border border-gray-200 shadow-2xs flex items-center gap-1 text-gray-800">
-                          💳 Visa, MC, Amex
-                        </span>
-                        <span className="px-2.5 py-1 bg-white rounded-lg border border-gray-200 shadow-2xs flex items-center gap-1 text-gray-800">
-                          🍏 Apple Pay & GPay
-                        </span>
-                        <span className="px-2.5 py-1 bg-white rounded-lg border border-gray-200 shadow-2xs flex items-center gap-1 text-gray-800">
-                          🛡️ 256-Bit SSL Encrypted
-                        </span>
-                        <span className="px-2.5 py-1 bg-white rounded-lg border border-gray-200 shadow-2xs flex items-center gap-1 text-gray-800">
-                          Activated once confirmed
-                        </span>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-200/80 text-sky-950 text-xs flex items-start gap-2.5 mt-2">
-                        <Sparkles size={16} className="text-sky-600 flex-shrink-0 mt-0.5" />
-                        <div className="text-[11px] leading-snug">
-                          <span className="font-bold text-sky-950 block">
-                            Selected Plan: {PLAN_SPECS[selectedPlanTier].name} ({pricingBillingCycle === 'annual' ? 'Annual Billing' : 'Monthly'})
-                          </span>
-                          {pricingCurrency === 'PKR'
-                            ? `Rs. ${(pricingBillingCycle === 'annual' ? (selectedPlanTier === 'starter' ? 17270 : selectedPlanTier === 'pro' ? 33590 : 57590) : (selectedPlanTier === 'starter' ? 1799 : selectedPlanTier === 'pro' ? 3499 : 5999)).toLocaleString()} total • ${PLAN_SPECS[selectedPlanTier].max_seats} Doctor Seats & ${PLAN_SPECS[selectedPlanTier].max_sessions} Concurrent Logins`
-                            : `$${pricingBillingCycle === 'annual' ? (selectedPlanTier === 'starter' ? 278 : selectedPlanTier === 'pro' ? 758 : 1430) : (selectedPlanTier === 'starter' ? 29 : selectedPlanTier === 'pro' ? 79 : 149)} total • ${PLAN_SPECS[selectedPlanTier].max_seats} Doctor Seats & ${PLAN_SPECS[selectedPlanTier].max_sessions} Concurrent Logins`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowCardCheckoutModal(true)}
-                        className="w-full py-2.5 px-4 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:opacity-95 active:scale-[0.99] transition-all"
-                        style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
-                      >
-                        <CreditCard size={15} />
-                        <span>Checkout {PLAN_SPECS[selectedPlanTier].name} via Card</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {!CARD_PAYMENTS_ENABLED && showInternationalPayment && (
-                  <ManualPaymentContact
-                    clinicName={activeClinic?.name || form.clinic_name || ''}
-                    planName={selectedPlanMeta.name}
-                    price={
-                      pricingBillingCycle === 'annual'
-                        ? `$${selectedPlanMeta.pricing.USD.annualTotal.toLocaleString()}/year`
-                        : `$${selectedPlanMeta.pricing.USD.monthly}/month`
-                    }
-                  />
-                )}
-
-                {/* Option 2: Direct Bank Transfer (Shown only inside Pakistan or in Dev Mode) */}
-                {showPakistanLocalPayment && (
-                  <div id="pakistan-bank-payment-section" className="p-5 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 space-y-4 flex flex-col justify-between">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-sm text-emerald-950 flex items-center gap-2">
-                          <Landmark size={18} className="text-emerald-700" />
-                          Direct Bank / NayaPay / Raast (Pakistan Local Clinics)
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-700 text-white shadow-xs">
-                          Pakistan Clinics
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-emerald-900/90 leading-relaxed">
-                        Direct local bank transfer for Pakistani clinics via <strong>NayaPay, UBL, Raast Instant Payment, or EasyPaisa</strong> with zero platform fees.
-                      </p>
-
-                      {/* Selected plan price notice */}
-                      <div className="p-2.5 bg-emerald-100/70 border border-emerald-300/80 rounded-xl text-emerald-950 text-xs">
-                        <span className="font-bold">Transfer Amount for {PLAN_SPECS[selectedPlanTier].name}: </span>
-                        <strong className="text-emerald-900 text-sm">
-                          Rs. {(pricingBillingCycle === 'annual' ? (selectedPlanTier === 'starter' ? 17270 : selectedPlanTier === 'pro' ? 33590 : 57590) : (selectedPlanTier === 'starter' ? 1799 : selectedPlanTier === 'pro' ? 3499 : 5999)).toLocaleString()}
-                        </strong>
-                        <span className="text-[11px] text-emerald-800 ml-1">
-                          ({pricingBillingCycle === 'annual' ? 'Annual Billing' : 'Monthly'})
-                        </span>
-                      </div>
-
-                      {/* Bank Account Details */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-medium text-emerald-950 bg-white/90 p-3 rounded-xl border border-emerald-200">
-                        <div>
-                          <span className="text-gray-500 text-[10px] block font-normal">Bank Names</span>
-                          <span className="font-bold">UBL (United Bank Limited)</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500 text-[10px] block font-normal">Account Title</span>
-                          <span className="font-bold">Talha Sarfraz Malik</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500 text-[10px] block font-normal">IBAN (UBL)</span>
-                          <span className="font-mono text-[11px] font-bold select-all">PK66 UNIL 0109 0003 6725 1495</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500 text-[10px] block font-normal">Raast / NayaPay / EasyPaisa</span>
-                          <span className="font-mono text-[11px] font-bold select-all">0334 4634278</span>
-                        </div>
-                      </div>
-
-                      {/* QR Code Images */}
-                      <div className="pt-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 block mb-1.5">
-                          Scan & Pay QR Codes (NayaPay & UBL Digital)
-                        </span>
-                        <div className="grid grid-cols-2 gap-3 max-w-sm">
-                          <div className="bg-white p-2 rounded-xl border border-emerald-200 text-center space-y-1">
-                            <img src="/payments/nayapay_qr.jpg" alt="NayaPay QR Code" className="w-full h-32 object-contain rounded-lg" />
-                            <span className="text-[10px] font-bold text-gray-700 block">NayaPay QR</span>
-                          </div>
-                          <div className="bg-white p-2 rounded-xl border border-emerald-200 text-center space-y-1">
-                            <img src="/payments/ubl_qr.jpg" alt="UBL Digital QR Code" className="w-full h-32 object-contain rounded-lg" />
-                            <span className="text-[10px] font-bold text-gray-700 block">UBL Bank QR</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                      <a
-                        href={`https://wa.me/923093622732?text=${encodeURIComponent(
-                          `Hi, I am sending the subscription payment receipt for ${form.clinic_name || 'my clinic'} for the ${PLAN_SPECS[selectedPlanTier].name} (${pricingBillingCycle} billing). Please activate my subscription.`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
-                      >
-                        <MessageSquare size={14} />
-                        <span>Send Receipt on WhatsApp</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedPlanTier(selectedPlanTier);
-                          setShowCardCheckoutModal(true);
-                        }}
-                        className="py-2.5 px-4 rounded-xl border-2 border-emerald-600 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
-                      >
-                        <Landmark size={14} />
-                        <span>View Modal & Transfer ➔</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Status Banner */}
-            {checkoutTestStatus && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center justify-between animate-in fade-in">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-700 flex-shrink-0" />
-                  <span>{checkoutTestStatus}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutTestStatus(null)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {/* Credit & Debit Card Checkout Modal */}
-      <CreditCardCheckoutModal
-        isOpen={showCardCheckoutModal}
-        onClose={() => setShowCardCheckoutModal(false)}
-        planId={selectedPlanTier}
-        initialBillingCycle={pricingBillingCycle}
-        currency={pricingCurrency}
-        clinicId={activeClinic?.id || ''}
+      <ContactSalesModal
+        isOpen={showContactSales}
+        onClose={() => setShowContactSales(false)}
         clinicName={activeClinic?.name || form.clinic_name || ''}
-        customerEmail={activeClinic?.owner_email || user?.email || ''}
-        onSuccess={({ transactionId, planId }) => {
-          setPlanSuccessNotice(`Payment submitted for ${PLAN_SPECS[planId].name} (Ref: ${transactionId}). Your plan updates once it is confirmed.`);
-          setTimeout(() => setPlanSuccessNotice(null), 5000);
-        }}
+        planName={PLAN_SPECS[selectedPlanTier].name}
+        price={formatPlanPrice(selectedPlanTier, pricingCurrency, pricingBillingCycle)}
       />
     </div>
   );

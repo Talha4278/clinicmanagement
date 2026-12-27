@@ -630,8 +630,8 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <span><strong>Itemized Invoices & Payment Links:</strong> Deliver official tax invoices with clinic
-                license numbers and online payment triggers.</span>
+              <span><strong>Itemized Invoices:</strong> Deliver official tax invoices with clinic
+                license numbers.</span>
             </li>
             <li class="flex items-start gap-3">
               <div
@@ -871,7 +871,7 @@
                     d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
                     clip-rule="evenodd" />
                 </svg>
-                <span><strong>1 Doctor Seat</strong> + 2 Front Desk Seats</span>
+                <span><strong>2 Staff Accounts</strong></span>
               </li>
               <li class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 text-brand-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -908,10 +908,16 @@
             </ul>
           </div>
 
-          <a href="/app/?mode=signup&plan=starter&billing=annual" data-trial-plan="starter" id="pricing-trial-starter"
-            class="mt-8 w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs text-center transition">
-            Start 30-Day Free Trial
-          </a>
+          <div class="mt-8">
+            <a href="/app/?mode=signup&plan=starter&billing=annual" data-trial-plan="starter" id="pricing-trial-starter"
+              class="block w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs text-center transition">
+              Start 30-Day Free Trial
+            </a>
+            <button type="button" data-contact-sales="Solo"
+              class="mt-3 w-full py-3 rounded-xl border border-slate-300 hover:border-brand-600 text-slate-900 font-bold text-xs text-center transition">
+              Contact Sales
+            </button>
+          </div>
         </div>
 
         <!-- Plan 2: Pro (Most Popular) -->
@@ -987,10 +993,16 @@
             </ul>
           </div>
 
-          <a href="/app/?mode=signup&plan=pro&billing=annual" data-trial-plan="pro" id="pricing-trial-pro"
-            class="mt-8 w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs text-center shadow-lg shadow-brand-600/30 transition">
-            Start 30-Day Free Trial
-          </a>
+          <div class="mt-8">
+            <a href="/app/?mode=signup&plan=pro&billing=annual" data-trial-plan="pro" id="pricing-trial-pro"
+              class="block w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs text-center shadow-lg shadow-brand-600/30 transition">
+              Start 30-Day Free Trial
+            </a>
+            <button type="button" data-contact-sales="Pro Clinical"
+              class="mt-3 w-full py-3 rounded-xl border border-slate-300 hover:border-brand-600 text-slate-900 font-bold text-xs text-center transition">
+              Contact Sales
+            </button>
+          </div>
         </div>
 
         <!-- Plan 3: Enterprise / Multi-Branch -->
@@ -1052,10 +1064,10 @@
             </ul>
           </div>
 
-          <a href="mailto:admin@buraqdev.com?subject=Enterprise%20Inquiry%20-%20Clinsyst"
+          <button type="button" data-contact-sales="Network Group"
             class="mt-8 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs text-center transition">
-            Contact Enterprise Sales
-          </a>
+            Contact Sales
+          </button>
         </div>
 
       </div>
@@ -1294,6 +1306,9 @@
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+          <a href="/dental-software-pakistan/" class="text-slate-400 hover:text-white transition truncate" title="Dental Clinic Software in Pakistan">
+            • Dental Clinic Software in Pakistan
+          </a>
           <a href="/guides/dental-practice-management-software-pakistan-uae/" class="text-slate-400 hover:text-white transition truncate" title="Best Dental Practice Management Software in Pakistan & UAE">
             • Dental Software in Pakistan & UAE
           </a>
@@ -1856,6 +1871,49 @@
         });
       }
     });
+  </script>
+  <!-- Contact Sales -->
+  <dialog id="contact-sales" aria-labelledby="contact-sales-title"
+    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl p-6 shadow-2xl text-slate-800 backdrop:bg-slate-950/60">
+    <div class="flex items-start justify-between gap-4">
+      <h2 id="contact-sales-title" class="text-xl font-bold text-dental-navy">Contact Sales</h2>
+      <form method="dialog">
+        <button aria-label="Close" class="px-2 text-2xl leading-none text-slate-500 hover:text-slate-900">&times;</button>
+      </form>
+    </div>
+    <p class="mt-1 text-sm text-slate-600">Choose how you want to reach us and we will set up your plan.</p>
+    <a id="contact-sales-whatsapp" target="_blank" rel="noopener"
+      href="https://wa.me/447446957161?text=Hi%2C%20I%20would%20like%20to%20know%20more%20about%20Clinsyst%20for%20my%20clinic."
+      class="mt-5 block px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white transition">
+      <span class="block text-sm font-bold">WhatsApp</span>
+      <span class="block text-sm">+44 7446 957161</span>
+    </a>
+    <a id="contact-sales-email"
+      href="mailto:admin@buraqdev.com?subject=Clinsyst%20enquiry&amp;body=Hi%2C%20I%20would%20like%20to%20know%20more%20about%20Clinsyst%20for%20my%20clinic."
+      class="mt-3 block px-4 py-3 rounded-2xl border border-slate-300 hover:border-brand-600 transition">
+      <span class="block text-sm font-bold text-dental-navy">Email</span>
+      <span class="block text-sm text-slate-600">admin@buraqdev.com</span>
+    </a>
+  </dialog>
+  <script>
+    (function () {
+      const dialog = document.getElementById('contact-sales');
+      document.querySelectorAll('[data-contact-sales]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          const plan = button.getAttribute('data-contact-sales');
+          const message = 'Hi, I would like to know more about Clinsyst' + (plan ? ' (' + plan + ' plan)' : '') + ' for my clinic.';
+          const subject = 'Clinsyst enquiry' + (plan ? ': ' + plan : '');
+          document.getElementById('contact-sales-whatsapp').href =
+            'https://wa.me/447446957161?text=' + encodeURIComponent(message);
+          document.getElementById('contact-sales-email').href =
+            'mailto:admin@buraqdev.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(message);
+          dialog.showModal();
+        });
+      });
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) dialog.close();
+      });
+    })();
   </script>
 </body>
 

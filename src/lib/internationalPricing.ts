@@ -590,3 +590,15 @@ export const TESTIMONIALS_DATA: TestimonialItem[] = [
     initials: 'OW',
   },
 ];
+
+export function formatPlanPrice(
+  planId: InternationalPlan['id'],
+  currency: CurrencyCode,
+  billingCycle: 'monthly' | 'annual'
+): string {
+  const plan = INTERNATIONAL_PLANS.find((p) => p.id === planId) || INTERNATIONAL_PLANS[1];
+  const pricing = plan.pricing[currency];
+  return billingCycle === 'annual'
+    ? `${SUPPORTED_CURRENCIES[currency].symbol}${pricing.annualTotal.toLocaleString()} a year`
+    : `${pricing.formattedMonthly} a month`;
+}

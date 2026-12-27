@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ShieldAlert, RefreshCw, MessageSquare, LogOut, Clock, AlertTriangle, ExternalLink } from 'lucide-react';
+import { ShieldAlert, RefreshCw, LogOut, Clock, AlertTriangle } from 'lucide-react';
 import { ClinicTenant } from '../lib/types';
+import { ContactSalesOptions } from './ContactSales';
 
 interface SuspendedClinicScreenProps {
   clinic: ClinicTenant;
@@ -18,12 +19,6 @@ export default function SuspendedClinicScreen({
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const supportWhatsApp = '923093622732';
-  const whatsappMessage = encodeURIComponent(
-    `Assalam o Alaikum, I would like to verify and reactivate access for my clinic: "${clinic.name}" (Clinic ID: ${clinic.id}). Here is my subscription payment screenshot.`
-  );
-  const whatsappUrl = `https://wa.me/${supportWhatsApp}?text=${whatsappMessage}`;
-
   async function handleCheckStatus() {
     setChecking(true);
     setFeedback(null);
@@ -38,10 +33,10 @@ export default function SuspendedClinicScreen({
           setFeedback('Trial access is active! Reloading workspace...');
           setTimeout(() => window.location.reload(), 800);
         } else {
-          setFeedback('Status in database is still expired trial. Contact support on WhatsApp.');
+          setFeedback('Status in database is still expired trial. Contact sales to activate your plan.');
         }
       } else {
-        setFeedback('Clinic is still marked as suspended in database. Contact support or update in Supabase.');
+        setFeedback('Clinic is still marked as suspended in database. Contact sales to reactivate it.');
       }
     } catch (e: any) {
       setFeedback('Error checking status. Please try again.');
@@ -154,19 +149,11 @@ export default function SuspendedClinicScreen({
 
             {/* Reactivation CTAs */}
             <div className="space-y-3 pt-2">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-2xl font-semibold text-white shadow-lg transition-all transform active:scale-[0.99] text-sm"
-                style={{
-                  background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)',
-                }}
-              >
-                <MessageSquare className="w-4.5 h-4.5" />
-                <span>Send Payment Receipt on WhatsApp (03093622732)</span>
-                <ExternalLink className="w-4 h-4 ml-0.5 opacity-80" />
-              </a>
+              <h2 className="text-sm font-bold text-gray-900">Contact Sales</h2>
+              <ContactSalesOptions
+                subject={`Clinsyst access: ${clinic.name}`}
+                message={`Hi, I would like to activate Clinsyst for my clinic: "${clinic.name}" (Clinic ID: ${clinic.id}).`}
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -190,7 +177,7 @@ export default function SuspendedClinicScreen({
 
             {/* Footer notice */}
             <p className="text-center text-[11px] text-gray-400 leading-tight">
-              Once you update the status in your Supabase dashboard or support approves your payment, this screen updates in real time.
+              Once our team activates your clinic, press Check Status to continue.
             </p>
           </div>
         </div>

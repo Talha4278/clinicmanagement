@@ -269,39 +269,6 @@ export interface WhatsAppConfig {
   auto_remind_hours_before?: number;
 }
 
-export type PaymentGatewayProvider = 'lemon_squeezy' | 'manual';
-
-export interface PaymentPlanPriceIds {
-  starter_monthly?: string;
-  starter_annual?: string;
-  pro_monthly?: string;
-  pro_annual?: string;
-  enterprise_monthly?: string;
-  enterprise_annual?: string;
-  network_monthly?: string;
-  network_annual?: string;
-}
-
-export interface PaymentGatewayConfig {
-  enabled: boolean;
-  provider: PaymentGatewayProvider;
-  publishable_key?: string;
-  test_mode?: boolean;
-  lemon_squeezy_store_id?: string;
-  currency?: string;
-  price_ids?: PaymentPlanPriceIds;
-  return_url?: string;
-  cancel_url?: string;
-  bank_name?: string;
-  account_title?: string;
-  account_number_iban?: string;
-  raast_id?: string;
-  jazzcash_number?: string;
-  easypaisa_number?: string;
-  whatsapp_number?: string;
-  manual_instructions?: string;
-}
-
 export interface AttendingDoctorSetting {
   id: string;
   name: string;
@@ -327,7 +294,6 @@ export interface ClinicSettings {
   tooth_notation?: ToothNotation;
   currency_symbol?: string;
   whatsapp_config?: WhatsAppConfig;
-  payment_gateway_config?: PaymentGatewayConfig;
   procedures?: string[];
 }
 

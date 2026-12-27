@@ -82,7 +82,7 @@ export function generateAppointmentWhatsAppMessage(
   data: AppointmentMessageData
 ): string {
   const clinicName = data.clinicSettings?.clinic_name || 'Clinsyst Dental';
-  const clinicPhone = data.clinicSettings?.phone || '(+92) 300-0979185';
+  const clinicPhone = data.clinicSettings?.phone?.trim();
   const clinicAddress = data.clinicSettings?.address || 'Clinic Reception';
   const doctorName = data.doctorName ? `Dr. ${data.doctorName}` : 'Attending Dentist';
   const procedure = data.procedure || 'Dental Consultation';
@@ -103,7 +103,7 @@ export function generateAppointmentWhatsAppMessage(
         `👨‍⚕️ *Doctor:* ${doctorName}`,
         `📍 *Location:* ${clinicAddress}`,
         ``,
-        `Please arrive 5 to 10 minutes prior to your slot. If you need to reschedule or have any queries, please reply directly to this message or call us at *${clinicPhone}*.`,
+        `Please arrive 5 to 10 minutes prior to your slot. If you need to reschedule or have any queries, please reply directly to this message${clinicPhone ? ` or call us at *${clinicPhone}*` : ''}.`,
         ``,
         `We look forward to seeing you!`,
         `Warm regards,`,
@@ -122,7 +122,7 @@ export function generateAppointmentWhatsAppMessage(
         `• Avoid excessively hot, hard, or spicy foods near the treated area for 24 hours.`,
         `• Keep yourself hydrated and rest well.`,
         ``,
-        `If you experience any unusual discomfort, swelling, or have questions regarding your recovery, our team is right here to help you. Reach us at *${clinicPhone}*.`,
+        `If you experience any unusual discomfort, swelling, or have questions regarding your recovery, our team is right here to help you. ${clinicPhone ? `Reach us at *${clinicPhone}*` : 'Reply to this message to reach us'}.`,
         ``,
         `Wishing you a smooth and swift recovery!`,
         `Warm regards,`,
@@ -139,7 +139,7 @@ export function generateAppointmentWhatsAppMessage(
         ``,
         `Your dental health and treatment continuity are very important to us. We would be happy to reschedule your visit to a time that best suits your routine this week.`,
         ``,
-        `👉 *Reply to this message* with your preferred date and time, or call our reception directly at *${clinicPhone}* to reserve your slot.`,
+        `👉 *Reply to this message* with your preferred date and time${clinicPhone ? `, or call our reception directly at *${clinicPhone}*` : ''} to reserve your slot.`,
         ``,
         `Best regards,`,
         `*${clinicName} Reception*`,
@@ -152,7 +152,7 @@ export function generateAppointmentWhatsAppMessage(
  */
 export function generatePaymentWhatsAppMessage(data: PaymentMessageData): string {
   const clinicName = data.clinicSettings?.clinic_name || 'Clinsyst Dental';
-  const clinicPhone = data.clinicSettings?.phone || '(+92) 300-0979185';
+  const clinicPhone = data.clinicSettings?.phone?.trim();
   const currency = data.clinicSettings?.currency_symbol || 'Rs.';
   const procedure = data.procedureOrServices || 'Dental Services & Treatment';
   const formattedDate = formatFriendlyDate(data.date);
@@ -172,7 +172,7 @@ export function generatePaymentWhatsAppMessage(data: PaymentMessageData): string
     ``,
     `Kindly arrange for the settlement of the pending balance of *${currency} ${data.pendingAmount.toLocaleString()}* at your earliest convenience.`,
     ``,
-    `If you have already processed this payment or require an itemized breakdown, please reply to this message or contact our accounts desk at *${clinicPhone}*.`,
+    `If you have already processed this payment or require an itemized breakdown, please reply to this message${clinicPhone ? ` or contact our accounts desk at *${clinicPhone}*` : ''}.`,
     ``,
     `Thank you for placing your trust in *${clinicName}*!`,
     `Finance & Accounts`,
