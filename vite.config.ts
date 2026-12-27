@@ -17,6 +17,7 @@ export default defineConfig({
         app: 'app/index.html',
         privacy: 'privacy/index.html',
         terms: 'terms/index.html',
+        pakistan: 'dental-software-pakistan/index.html',
         guide_charting: 'guides/digital-dental-charting-odontogram-emr/index.html',
         guide_pms: 'guides/cloud-dental-practice-management-software/index.html',
         guide_fdi: 'guides/fdi-vs-universal-tooth-numbering-system/index.html',
