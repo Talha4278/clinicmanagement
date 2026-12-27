@@ -360,7 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const currentStatus = dbClinic?.status || getActiveClinic().status;
       if (currentStatus === 'suspended') {
-        setTerminatedNotice('Your clinic membership access has been suspended/deactivated. Please send your subscription payment receipt on WhatsApp (03093622732) to reactivate access.');
+        setTerminatedNotice('Your clinic membership access has been suspended/deactivated. Please contact sales on WhatsApp (+44 7446 957161) or at admin@buraqdev.com to reactivate access.');
       }
 
       refreshSessions();
@@ -440,13 +440,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (targetClinic.status === 'suspended') {
         await supabase.auth.signOut();
         return {
-          error: 'Your clinic membership access is currently suspended/deactivated. Please send your subscription payment receipt on WhatsApp (03093622732) to reactivate access.',
+          error: 'Your clinic membership access is currently suspended/deactivated. Please contact sales on WhatsApp (+44 7446 957161) or at admin@buraqdev.com to reactivate access.',
         };
       }
 
       if (targetClinic.status === 'trial' && targetClinic.trial_ends_at && new Date() > new Date(targetClinic.trial_ends_at)) {
         return {
-          error: 'Your free trial has expired. Please send your subscription payment receipt on WhatsApp (03093622732) to activate full membership access.',
+          error: 'Your free trial has expired. Please contact sales on WhatsApp (+44 7446 957161) or at admin@buraqdev.com to activate full membership access.',
         };
       }
 

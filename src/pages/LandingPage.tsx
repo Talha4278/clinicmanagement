@@ -137,7 +137,6 @@ export default function LandingPage() {
   const [activeWhatsAppTab, setActiveWhatsAppTab] = useState<'reminder' | 'rx' | 'invoice'>('reminder');
   const [isChairConfirmed, setIsChairConfirmed] = useState<boolean>(false);
   const [showRxModal, setShowRxModal] = useState<boolean>(false);
-  const [showInvoiceModal, setShowInvoiceModal] = useState<boolean>(false);
 
   // ROI Calculator State
   const [chairsCount, setChairsCount] = useState<number>(3);
@@ -1105,7 +1104,7 @@ export default function LandingPage() {
                 }`}
               >
                 <Receipt size={13} />
-                <span>3. Invoice & Payment Links</span>
+                <span>3. Itemized Invoices</span>
               </button>
             </div>
           </div>
@@ -1242,13 +1241,6 @@ export default function LandingPage() {
                             <span>{currConfig.symbol}{Math.round(180 * currencyMultiplier).toLocaleString()}</span>
                           </div>
                         </div>
-                        <button
-                          onClick={() => setShowInvoiceModal(true)}
-                          className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5"
-                        >
-                          <Receipt size={12} />
-                          <span>Pay with Card / Apple Pay</span>
-                        </button>
                         <div className="text-right mt-1 text-[9px] text-slate-400 flex items-center justify-end gap-1">
                           <span>15:10</span>
                           <CheckCheck size={12} className="text-sky-400" />
@@ -1926,7 +1918,7 @@ export default function LandingPage() {
                 <div>
                   <strong className="block text-emerald-950 font-bold">Practicing in Pakistan?</strong>
                   <span className="text-emerald-800">
-                    Switch to PKR (from Rs. 1,439/mo) with localized support for Pakistani Bank Transfer, UBL, Raast & NayaPay.
+                    Switch to PKR (from Rs. 1,439/mo) to see prices for clinics in Pakistan.
                   </span>
                 </div>
               </div>
@@ -2518,47 +2510,6 @@ export default function LandingPage() {
               className="w-full py-2 bg-slate-900 text-white rounded-xl text-xs font-bold"
             >
               Close Prescription Preview
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── INVOICE PAYMENT MODAL (Interactive from WhatsApp Simulator) ───── */}
-      {showInvoiceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative text-slate-900">
-            <button
-              onClick={() => setShowInvoiceModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-full"
-            >
-              <X size={18} />
-            </button>
-            <div className="border-b border-slate-200 pb-3 mb-4">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Secure Payment Link
-              </span>
-              <h4 className="font-bold text-base mt-1">Apex Dental Care • Invoice #INV-2026-084</h4>
-            </div>
-            <div className="text-xs space-y-2 mb-5">
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span>Tooth #16 Direct Composite:</span>
-                <span className="font-bold">{currConfig.symbol}{Math.round(150 * currencyMultiplier).toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span>Surface Debridement:</span>
-                <span className="font-bold">{currConfig.symbol}{Math.round(30 * currencyMultiplier).toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between py-2 text-sm font-extrabold text-slate-900">
-                <span>Total Amount Due:</span>
-                <span className="text-emerald-600">{currConfig.symbol}{Math.round(180 * currencyMultiplier).toLocaleString()}</span>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowInvoiceModal(false)}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5"
-            >
-              <Receipt size={14} />
-              <span>Simulate One-Click Apple Pay / Card Payment</span>
             </button>
           </div>
         </div>

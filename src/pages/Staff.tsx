@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, UserCheck, UserX, X, AlertCircle, Shield, Eye, EyeOff, Sparkles, Lock, ArrowUpRight, CheckCircle2, Landmark, MessageSquare, CreditCard, UserCog } from 'lucide-react';
+import { Plus, UserCheck, UserX, X, AlertCircle, Shield, Eye, EyeOff, Sparkles, Lock, ArrowUpRight, MessageSquare, UserCog } from 'lucide-react';
 import { supabase, createDetachedAuthClient } from '../lib/supabase';
 import { Staff as StaffType, StaffRole, SubscriptionPlan } from '../lib/types';
 import { useAuth } from '../contexts/AuthContext';
@@ -7,9 +7,8 @@ import { checkSeatLimit, PLAN_SPECS, getTenantStaff, saveTenantStaff } from '../
 import { isDemoMode, DEMO_STAFF_MEMBERS } from '../lib/demoData';
 import { applyClinicFilter, isMissingClinicIdColumnError } from '../lib/tenancyQuery';
 import { detectVisitorCurrency } from '../lib/geoPricing';
-import { INTERNATIONAL_PLANS } from '../lib/internationalPricing';
-import CreditCardCheckoutModal from '../components/CreditCardCheckoutModal';
-import { CARD_PAYMENTS_ENABLED } from '../lib/payments';
+import { INTERNATIONAL_PLANS, formatPlanPrice } from '../lib/internationalPricing';
+import ContactSalesModal from '../components/ContactSales';
 
 const roleColors: Record<StaffRole, string> = {
   admin: 'bg-red-50 text-red-700',
@@ -37,11 +36,10 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
 
   // Plan Management Modal State
   const [showPlanModal, setShowPlanModal] = useState(false);
-  const [showCardCheckoutModal, setShowCardCheckoutModal] = useState(false);
+  const [showContactSales, setShowContactSales] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>(activeClinic?.plan || 'pro');
   const [planBillingCycle, setPlanBillingCycle] = useState<'monthly' | 'annual'>('annual');
   const [planCurrency, setPlanCurrency] = useState<'PKR' | 'USD'>('PKR');
-  const [planSuccessNotice, setPlanSuccessNotice] = useState<string | null>(null);
 
   useEffect(() => {
     detectVisitorCurrency().then((res) => {
@@ -751,87 +749,6 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
               })}
             </div>
 
-            {/* Direct Bank Payment Details for Local Pakistan Clinics (Visible only for PKR) */}
-            {planCurrency === 'PKR' && (
-              <div className="mb-5 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Landmark className="w-4 h-4 text-emerald-800" />
-                    <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                      Direct Bank, NayaPay & Raast Settlement (Pakistan Local Clinics)
-                    </h4>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900">
-                    Verification Active Mode
-                  </span>
-                </div>
-                <p className="text-[11px] text-emerald-900/90 leading-relaxed">
-                  Local Pakistani clinics can transfer subscription payments directly via NayaPay, UBL, Raast, JazzCash, or EasyPaisa:
-                </p>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-medium text-emerald-950 bg-white/90 p-3 rounded-xl border border-emerald-100">
-                  <div>
-                    <span className="text-gray-500 text-[10px] block">Bank Names</span>
-                    <span className="font-bold">NayaPay / UBL (United Bank Limited)</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500 text-[10px] block">Account Title</span>
-                    <span className="font-bold">Talha Sarfraz Malik</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500 text-[10px] block">IBAN (UBL)</span>
-                    <span className="font-mono text-[11px] font-bold select-all">PK66 UNIL 0109 0003 6725 1495</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500 text-[10px] block">Raast / NayaPay / EasyPaisa / JazzCash</span>
-                    <span className="font-mono text-[11px] font-bold select-all">0334 4634278</span>
-                  </div>
-                </div>
-
-                {/* QR Code Images */}
-                <div className="pt-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 block mb-1.5">
-                    Scan & Pay QR Codes (NayaPay & UBL Digital)
-                  </span>
-                  <div className="grid grid-cols-2 gap-3 max-w-sm">
-                    <div className="bg-white p-2 rounded-xl border border-emerald-200 text-center space-y-1">
-                      <img src="/payments/nayapay_qr.jpg" alt="NayaPay QR Code" className="w-full h-32 object-contain rounded-lg" />
-                      <span className="text-[10px] font-bold text-gray-700 block">NayaPay QR</span>
-                    </div>
-                    <div className="bg-white p-2 rounded-xl border border-emerald-200 text-center space-y-1">
-                      <img src="/payments/ubl_qr.jpg" alt="UBL Digital QR Code" className="w-full h-32 object-contain rounded-lg" />
-                      <span className="text-[10px] font-bold text-gray-700 block">UBL Bank QR</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-emerald-200/60">
-                  <span className="text-[10px] text-emerald-800 italic">
-                    Subscription is activated after we check your receipt screenshot, sent to <strong>03093622732</strong>.
-                  </span>
-                  <a
-                    href={`https://wa.me/923093622732?text=${encodeURIComponent(
-                      `Hi, I have transferred the subscription payment for ${activeClinic?.name || 'my clinic'} for the ${PLAN_SPECS[selectedPlan].name} (${planBillingCycle} billing). Here is my bank transfer receipt screenshot.`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
-                  >
-                    <MessageSquare size={14} />
-                    <span>Send Receipt on WhatsApp (03093622732)</span>
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* Success message */}
-            {planSuccessNotice && (
-              <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
-                <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0" />
-                <span>{planSuccessNotice}</span>
-              </div>
-            )}
-
             {/* Actions */}
             <div className="flex items-center justify-between pt-2">
               <p className="text-xs text-gray-500">
@@ -849,13 +766,13 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
                   type="button"
                   onClick={() => {
                     setShowPlanModal(false);
-                    setShowCardCheckoutModal(true);
+                    setShowContactSales(true);
                   }}
                   className="px-4 py-2.5 rounded-xl text-xs font-bold text-white transition-all hover:opacity-95 shadow-md flex items-center gap-1.5"
                   style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
                 >
-                  <CreditCard size={14} />
-                  <span>{planCurrency === 'PKR' ? 'Proceed to Checkout & Transfer' : CARD_PAYMENTS_ENABLED ? 'Pay with Card (Lemon Squeezy)' : 'Continue to Payment'}</span>
+                  <MessageSquare size={14} />
+                  <span>Contact Sales</span>
                 </button>
               </div>
             </div>
@@ -863,20 +780,12 @@ export default function Staff({ embedded = false }: StaffProps = {}) {
         </div>
       )}
 
-      {/* Credit & Debit Card Checkout Modal */}
-      <CreditCardCheckoutModal
-        isOpen={showCardCheckoutModal}
-        onClose={() => setShowCardCheckoutModal(false)}
-        planId={selectedPlan}
-        initialBillingCycle={planBillingCycle}
-        currency={planCurrency}
-        clinicId={activeClinic?.id || ''}
+      <ContactSalesModal
+        isOpen={showContactSales}
+        onClose={() => setShowContactSales(false)}
         clinicName={activeClinic?.name || ''}
-        customerEmail={activeClinic?.owner_email || ''}
-        onSuccess={({ transactionId, planId }) => {
-          setPlanSuccessNotice(`Payment submitted for ${PLAN_SPECS[planId].name} (Ref: ${transactionId}). Your plan updates once it is confirmed.`);
-          setTimeout(() => setPlanSuccessNotice(null), 4000);
-        }}
+        planName={PLAN_SPECS[selectedPlan].name}
+        price={formatPlanPrice(selectedPlan, planCurrency, planBillingCycle)}
       />
     </div>
   );
