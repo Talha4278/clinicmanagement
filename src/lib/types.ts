@@ -155,7 +155,6 @@ export type ToothSurface = 'O' | 'M' | 'D' | 'B' | 'L'; // Occlusal, Mesial, Dis
 export interface ToothCondition {
   toothNumber?: number | string;
   toothName?: string;
-  condition?: string;
   findings?: ToothFinding[];
   surfaces?: ToothSurface[];
   notes?: string;
