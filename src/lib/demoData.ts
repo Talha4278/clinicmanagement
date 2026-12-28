@@ -296,7 +296,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '46': {
         toothNumber: '46',
         toothName: 'Lower Right First Molar',
-        condition: 'caries',
+        findings: ['caries'],
         surfaces: ['O', 'D'],
         notes: 'Deep disto-occlusal carious lesion encroaching pulp chamber.',
         updatedAt: lastWeekStr,
@@ -304,7 +304,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '16': {
         toothNumber: '16',
         toothName: 'Upper Right First Molar',
-        condition: 'filling',
+        findings: ['filling'],
         surfaces: ['O'],
         notes: 'Sound amalgam restoration present, margins intact.',
         updatedAt: lastWeekStr,
@@ -312,7 +312,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '24': {
         toothNumber: '24',
         toothName: 'Upper Left First Premolar',
-        condition: 'rct',
+        findings: ['rct'],
         surfaces: ['O'],
         notes: 'Completed endodontic treatment, radiographically sound.',
         updatedAt: lastWeekStr,
@@ -320,7 +320,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '25': {
         toothNumber: '25',
         toothName: 'Upper Left Second Premolar',
-        condition: 'crown',
+        findings: ['crown'],
         surfaces: ['B', 'L', 'M', 'D', 'O'],
         notes: 'Full coverage Zirconia crown.',
         updatedAt: lastWeekStr,
@@ -328,7 +328,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '36': {
         toothNumber: '36',
         toothName: 'Lower Left First Molar',
-        condition: 'implant',
+        findings: ['implant'],
         surfaces: ['O'],
         notes: 'Titanium implant fixture well-integrated, screw-retained crown.',
         updatedAt: lastWeekStr,
@@ -336,7 +336,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '18': {
         toothNumber: '18',
         toothName: 'Upper Right Third Molar',
-        condition: 'missing',
+        findings: ['missing'],
         surfaces: [],
         notes: 'Surgically extracted 2 years ago.',
         updatedAt: lastWeekStr,
@@ -362,7 +362,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '54': {
         toothNumber: '54',
         toothName: 'Upper Right First Primary Molar',
-        condition: 'caries',
+        findings: ['caries'],
         surfaces: ['O'],
         notes: 'Superficial enamel-dentin lesion.',
         updatedAt: yesterdayStr,
@@ -370,7 +370,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '64': {
         toothNumber: '64',
         toothName: 'Upper Left First Primary Molar',
-        condition: 'filling',
+        findings: ['filling'],
         surfaces: ['O'],
         notes: 'Preventive composite pit and fissure sealant.',
         updatedAt: yesterdayStr,
@@ -378,7 +378,7 @@ export const DEMO_EXAMINATIONS: Examination[] = [
       '75': {
         toothNumber: '75',
         toothName: 'Lower Left Second Primary Molar',
-        condition: 'caries',
+        findings: ['caries'],
         surfaces: ['O'],
         notes: 'Incipient occlusal caries, fluoride treatment indicated.',
         updatedAt: yesterdayStr,

@@ -539,7 +539,7 @@ export default function PatientDossierModal({
 
               {/* Embedded Dental Chart */}
               <DentalChart
-                dentitionType="adult"
+                dentitionType={latestExam?.dentition_type || 'adult'}
                 teethFindings={combinedTeethFindings}
                 readOnly={true}
               />
